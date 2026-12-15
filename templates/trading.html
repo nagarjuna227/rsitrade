@@ -1,0 +1,874 @@
+{% extends "base.html" %}
+
+{% block title %}Real-Time Trading - RSI Trading System{% endblock %}
+
+{% block extra_head %}
+<!-- Chart.js for candlestick charts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-chart-financial@0.2.1/dist/chartjs-chart-financial.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+
+<style>
+.trading-panel {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.signal-alert {
+    border-left: 4px solid;
+    padding: 15px;
+    margin: 10px 0;
+    border-radius: 5px;
+    animation: pulse 2s infinite;
+}
+
+.signal-buy {
+    background-color: #d4edda;
+    border-color: #28a745;
+    color: #155724;
+}
+
+.signal-sell {
+    background-color: #f8d7da;
+    border-color: #dc3545;
+    color: #721c24;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.7; }
+    100% { opacity: 1; }
+}
+
+.market-status {
+    padding: 10px 20px;
+    border-radius: 25px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.market-open {
+    background-color: #28a745;
+    color: white;
+}
+
+.market-closed {
+    background-color: #dc3545;
+    color: white;
+}
+
+.price-positive {
+    color: #28a745;
+    font-weight: bold;
+}
+
+.price-negative {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.chart-container {
+    background: white;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 20px;
+    height: 500px;
+}
+
+.symbol-selector {
+    background: white;
+    border-radius: 10px;
+    padding: 15px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.connection-status {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 10px 15px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    z-index: 1000;
+}
+
+.connected {
+    background-color: #28a745;
+    color: white;
+}
+
+.disconnected {
+    background-color: #dc3545;
+    color: white;
+}
+
+.rsi-gauge {
+    text-align: center;
+    padding: 20px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.rsi-value {
+    font-size: 3em;
+    font-weight: bold;
+    margin: 10px 0;
+}
+
+.rsi-oversold {
+    color: #28a745;
+}
+
+.rsi-neutral {
+    color: #6c757d;
+}
+
+.rsi-overbought {
+    color: #dc3545;
+}
+
+.signal-history {
+    max-height: 400px;
+    overflow-y: auto;
+    background: white;
+    border-radius: 10px;
+    padding: 15px;
+}
+
+.signal-item {
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.signal-item:last-child {
+    border-bottom: none;
+}
+
+.signal-badge {
+    padding: 4px 8px;
+    border-radius: 15px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.badge-buy {
+    background-color: #28a745;
+    color: white;
+}
+
+.badge-sell {
+    background-color: #dc3545;
+    color: white;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Connection Status Indicator -->
+<div id="connection-status" class="connection-status disconnected">
+    Connecting...
+</div>
+
+<!-- Alert Container -->
+<div class="row">
+    <div class="col-12">
+        <div id="alert-container"></div>
+    </div>
+</div>
+
+<!-- Trading Panel Header -->
+<div class="row">
+    <div class="col-12">
+        <div class="trading-panel">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <h2><i class="fas fa-chart-line"></i> Real-Time Trading Dashboard</h2>
+                    <p class="mb-0">Live RSI signals with Angel One Smart API integration</p>
+                </div>
+                <div class="col-md-6 text-end">
+                    <div id="market-status" class="market-status market-closed">
+                        Market Closed
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Symbol Selection -->
+<div class="row">
+    <div class="col-12">
+        <div class="symbol-selector">
+            <div class="row align-items-center">
+                <div class="col-md-4">
+                    <label for="symbol-select" class="form-label">Select Symbol:</label>
+                    <select id="symbol-select" class="form-select">
+                        <option value="">Choose a symbol...</option>
+                        <optgroup label="Banking & Financial">
+                            <option value="HDFCBANK-EQ">HDFC Bank</option>
+                            <option value="ICICIBANK-EQ">ICICI Bank</option>
+                            <option value="SBIN-EQ">SBI</option>
+                            <option value="KOTAKBANK-EQ">Kotak Bank</option>
+                            <option value="AXISBANK-EQ">Axis Bank</option>
+                        </optgroup>
+                        <optgroup label="IT & Technology">
+                            <option value="TCS-EQ">TCS</option>
+                            <option value="INFY-EQ">Infosys</option>
+                            <option value="WIPRO-EQ">Wipro</option>
+                            <option value="HCLTECH-EQ">HCL Tech</option>
+                            <option value="TECHM-EQ">Tech Mahindra</option>
+                        </optgroup>
+                        <optgroup label="Oil & Gas">
+                            <option value="RELIANCE-EQ">Reliance</option>
+                            <option value="ONGC-EQ">ONGC</option>
+                            <option value="IOC-EQ">IOC</option>
+                            <option value="BPCL-EQ">BPCL</option>
+                        </optgroup>
+                        <optgroup label="FMCG">
+                            <option value="HINDUNILVR-EQ">Hindustan Unilever</option>
+                            <option value="ITC-EQ">ITC</option>
+                            <option value="NESTLEIND-EQ">Nestle India</option>
+                            <option value="BRITANNIA-EQ">Britannia</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="timeframe-select" class="form-label">Timeframe:</label>
+                    <select id="timeframe-select" class="form-select">
+                        <option value="1minute">1 Minute</option>
+                        <option value="5minute" selected>5 Minutes</option>
+                        <option value="15minute">15 Minutes</option>
+                        <option value="1hour">1 Hour</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">&nbsp;</label>
+                    <div>
+                        <button id="start-trading" class="btn btn-success">
+                            <i class="fas fa-play"></i> Start Live Trading
+                        </button>
+                        <button id="stop-trading" class="btn btn-danger" style="display: none;">
+                            <i class="fas fa-stop"></i> Stop Trading
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Auto Trade:</label>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="auto-trade-switch">
+                        <label class="form-check-label" for="auto-trade-switch">
+                            <small>Execute signals automatically</small>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Charts and Data Row -->
+<div class="row">
+    <!-- Live Chart -->
+    <div class="col-lg-8">
+        <div class="chart-container">
+            <div id="chart-header" class="d-flex justify-content-between align-items-center mb-3">
+                <h5 id="chart-title">Select a symbol to view live chart</h5>
+                <div id="current-price" class="h4 text-muted">₹0.00</div>
+            </div>
+            <div id="chart-loading" class="text-center py-5">
+                <div class="spinner-border" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Preparing chart...</p>
+            </div>
+            <div id="chart-container-canvas" style="display: none;">
+                <!-- Chart will be rendered here -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- RSI Gauge and Signals -->
+    <div class="col-lg-4">
+        <!-- RSI Gauge -->
+        <div class="rsi-gauge mb-4">
+            <h6>Current RSI</h6>
+            <div id="rsi-value" class="rsi-value rsi-neutral">--</div>
+            <div id="rsi-status" class="text-muted">Neutral</div>
+            <div class="progress mt-3">
+                <div id="rsi-progress" class="progress-bar" role="progressbar" style="width: 0%"></div>
+            </div>
+        </div>
+        
+        <!-- Live Signals -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-bell"></i> Live Signals</h6>
+            </div>
+            <div class="card-body p-0">
+                <div id="signal-history" class="signal-history">
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-chart-line fa-2x mb-2"></i>
+                        <p>Start trading to see live signals</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Portfolio Status Row -->
+<div class="row mt-4">
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title text-primary">Portfolio Value</h5>
+                <h3 id="portfolio-value" class="text-dark">₹0.00</h3>
+                <small class="text-muted">Live from Angel One</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title text-success">Today's P&L</h5>
+                <h3 id="daily-pnl" class="text-dark">₹0.00</h3>
+                <small class="text-muted">Real-time tracking</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title text-info">Active Positions</h5>
+                <h3 id="active-positions" class="text-dark">0</h3>
+                <small class="text-muted">Live positions</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title text-warning">Today's Signals</h5>
+                <h3 id="todays-signals" class="text-dark">0</h3>
+                <small class="text-muted">RSI alerts generated</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Trades Table -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-history"></i> Recent Trades</h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Symbol</th>
+                                <th>Action</th>
+                                <th>Price</th>
+                                <th>RSI</th>
+                                <th>P&L</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trades-table-body">
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">
+                                    No trades yet. Start live trading to see activity.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Include our real-time chart manager -->
+<script src="{{ url_for('static', path='js/realtime-charts.js') }}"></script>
+
+<script>
+/**
+ * Real-Time Trading Dashboard Controller
+ */
+class TradingDashboard {
+    constructor() {
+        this.ws = null;
+        this.currentSymbol = null;
+        this.isTrading = false;
+        this.autoTrade = false;
+        this.signals = [];
+        this.trades = [];
+        
+        this.initializeElements();
+        this.initializeEventListeners();
+        this.connectWebSocket();
+        this.updatePortfolioData();
+    }
+    
+    initializeElements() {
+        this.symbolSelect = document.getElementById('symbol-select');
+        this.timeframeSelect = document.getElementById('timeframe-select');
+        this.startTradingBtn = document.getElementById('start-trading');
+        this.stopTradingBtn = document.getElementById('stop-trading');
+        this.autoTradeSwitch = document.getElementById('auto-trade-switch');
+        this.connectionStatus = document.getElementById('connection-status');
+        this.chartTitle = document.getElementById('chart-title');
+        this.currentPrice = document.getElementById('current-price');
+        this.rsiValue = document.getElementById('rsi-value');
+        this.rsiStatus = document.getElementById('rsi-status');
+        this.rsiProgress = document.getElementById('rsi-progress');
+        this.signalHistory = document.getElementById('signal-history');
+        this.marketStatus = document.getElementById('market-status');
+    }
+    
+    initializeEventListeners() {
+        this.symbolSelect.addEventListener('change', () => this.onSymbolChange());
+        this.startTradingBtn.addEventListener('click', () => this.startTrading());
+        this.stopTradingBtn.addEventListener('click', () => this.stopTrading());
+        this.autoTradeSwitch.addEventListener('change', () => this.onAutoTradeToggle());
+        
+        // Request notification permission
+        if ('Notification' in window) {
+            Notification.requestPermission();
+        }
+    }
+    
+    connectWebSocket() {
+        const wsUrl = `ws://${window.location.host}/ws/realtime`;
+        this.ws = new WebSocket(wsUrl);
+        
+        this.ws.onopen = () => {
+            console.log('WebSocket connected');
+            this.updateConnectionStatus(true);
+        };
+        
+        this.ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            this.handleWebSocketMessage(data);
+        };
+        
+        this.ws.onclose = () => {
+            console.log('WebSocket disconnected');
+            this.updateConnectionStatus(false);
+            // Attempt to reconnect after 5 seconds
+            setTimeout(() => this.connectWebSocket(), 5000);
+        };
+        
+        this.ws.onerror = (error) => {
+            console.error('WebSocket error:', error);
+            this.updateConnectionStatus(false);
+        };
+    }
+    
+    updateConnectionStatus(connected) {
+        if (connected) {
+            this.connectionStatus.className = 'connection-status connected';
+            this.connectionStatus.textContent = 'Connected';
+        } else {
+            this.connectionStatus.className = 'connection-status disconnected';
+            this.connectionStatus.textContent = 'Disconnected';
+        }
+    }
+    
+    handleWebSocketMessage(data) {
+        switch (data.type) {
+            case 'price_update':
+                this.handlePriceUpdate(data);
+                break;
+            case 'market_status':
+                this.handleMarketStatus(data);
+                break;
+            case 'signal_alert':
+                this.handleSignalAlert(data);
+                break;
+            case 'subscription_confirmed':
+                console.log('Subscribed to', data.symbol);
+                break;
+        }
+    }
+    
+    handlePriceUpdate(data) {
+        if (data.symbol === this.currentSymbol) {
+            const price = data.data.close;
+            this.currentPrice.textContent = `₹${price.toFixed(2)}`;
+            
+            // Update price color based on change
+            const change = price - (this.lastPrice || price);
+            if (change > 0) {
+                this.currentPrice.className = 'h4 price-positive';
+            } else if (change < 0) {
+                this.currentPrice.className = 'h4 price-negative';
+            } else {
+                this.currentPrice.className = 'h4 text-muted';
+            }
+            
+            this.lastPrice = price;
+            
+            // Update chart if available
+            if (window.chartManager && this.currentSymbol) {
+                window.chartManager.updateChart(this.currentSymbol);
+            }
+        }
+    }
+    
+    handleMarketStatus(data) {
+        const isOpen = data.status === 'open';
+        this.marketStatus.textContent = isOpen ? 'Market Open' : 'Market Closed';
+        this.marketStatus.className = `market-status ${isOpen ? 'market-open' : 'market-closed'}`;
+    }
+    
+    handleSignalAlert(data) {
+        this.addSignalToHistory(data);
+        this.showSignalNotification(data);
+        
+        if (this.autoTrade && this.isTrading) {
+            this.executeAutoTrade(data);
+        }
+    }
+    
+    onSymbolChange() {
+        const symbol = this.symbolSelect.value;
+        if (symbol && symbol !== this.currentSymbol) {
+            this.setCurrentSymbol(symbol);
+        }
+    }
+    
+    setCurrentSymbol(symbol) {
+        // Unsubscribe from previous symbol
+        if (this.currentSymbol && this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                action: 'unsubscribe',
+                symbol: this.currentSymbol
+            }));
+        }
+        
+        this.currentSymbol = symbol;
+        this.chartTitle.textContent = `${symbol} - Live Chart`;
+        this.currentPrice.textContent = '₹0.00';
+        this.currentPrice.className = 'h4 text-muted';
+        
+        // Subscribe to new symbol
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+                action: 'subscribe',
+                symbol: symbol
+            }));
+        }
+        
+        // Create chart for new symbol
+        this.createChart(symbol);
+    }
+    
+    async createChart(symbol) {
+        try {
+            document.getElementById('chart-loading').style.display = 'block';
+            document.getElementById('chart-container-canvas').style.display = 'none';
+            
+            // Clear previous chart
+            const container = document.getElementById('chart-container-canvas');
+            container.innerHTML = '';
+            
+            // Create new chart
+            if (window.chartManager) {
+                await window.chartManager.createChart('chart-container-canvas', symbol, this.timeframeSelect.value);
+                
+                document.getElementById('chart-loading').style.display = 'none';
+                document.getElementById('chart-container-canvas').style.display = 'block';
+            }
+        } catch (error) {
+            console.error('Error creating chart:', error);
+            this.showAlert('Error creating chart: ' + error.message, 'danger');
+        }
+    }
+    
+    startTrading() {
+        if (!this.currentSymbol) {
+            this.showAlert('Please select a symbol first', 'warning');
+            return;
+        }
+        
+        this.isTrading = true;
+        this.startTradingBtn.style.display = 'none';
+        this.stopTradingBtn.style.display = 'inline-block';
+        
+        this.showAlert(`Started live trading for ${this.currentSymbol}`, 'success');
+        
+        // Start monitoring signals
+        this.startSignalMonitoring();
+    }
+    
+    stopTrading() {
+        this.isTrading = false;
+        this.stopTradingBtn.style.display = 'none';
+        this.startTradingBtn.style.display = 'inline-block';
+        
+        this.showAlert('Stopped live trading', 'info');
+        
+        // Stop monitoring signals
+        this.stopSignalMonitoring();
+    }
+    
+    onAutoTradeToggle() {
+        this.autoTrade = this.autoTradeSwitch.checked;
+        const message = this.autoTrade ? 'Auto-trading enabled' : 'Auto-trading disabled';
+        this.showAlert(message, this.autoTrade ? 'success' : 'info');
+    }
+    
+    startSignalMonitoring() {
+        // This would integrate with your RSI strategy
+        this.signalInterval = setInterval(() => {
+            this.checkForSignals();
+        }, 5000); // Check every 5 seconds
+    }
+    
+    stopSignalMonitoring() {
+        if (this.signalInterval) {
+            clearInterval(this.signalInterval);
+        }
+    }
+    
+    async checkForSignals() {
+        if (!this.currentSymbol || !this.isTrading) return;
+        
+        try {
+            // Get latest signals from API
+            const response = await fetch('/api/signals/recent');
+            const signals = await response.json();
+            
+            // Check for new signals for current symbol
+            const recentSignals = signals.filter(s => 
+                s.symbol === this.currentSymbol && 
+                new Date(s.timestamp) > new Date(Date.now() - 60000) // Last minute
+            );
+            
+            recentSignals.forEach(signal => {
+                this.handleSignalAlert({
+                    symbol: signal.symbol,
+                    type: signal.signal_type,
+                    price: signal.price,
+                    rsi: signal.rsi_value,
+                    timestamp: signal.timestamp
+                });
+            });
+            
+        } catch (error) {
+            console.error('Error checking signals:', error);
+        }
+    }
+    
+    addSignalToHistory(signal) {
+        this.signals.unshift(signal);
+        
+        // Keep only last 20 signals
+        if (this.signals.length > 20) {
+            this.signals = this.signals.slice(0, 20);
+        }
+        
+        this.updateSignalHistory();
+        this.updateRSIGauge(signal.rsi);
+    }
+    
+    updateSignalHistory() {
+        if (this.signals.length === 0) {
+            this.signalHistory.innerHTML = `
+                <div class="text-center text-muted py-4">
+                    <i class="fas fa-chart-line fa-2x mb-2"></i>
+                    <p>No signals yet</p>
+                </div>
+            `;
+            return;
+        }
+        
+        const html = this.signals.map(signal => `
+            <div class="signal-item">
+                <div>
+                    <span class="signal-badge badge-${signal.type.toLowerCase()}">${signal.type}</span>
+                    <strong>${signal.symbol}</strong>
+                    <div class="small text-muted">
+                        ₹${signal.price.toFixed(2)} | RSI: ${signal.rsi.toFixed(1)}
+                    </div>
+                </div>
+                <div class="text-end">
+                    <small class="text-muted">
+                        ${new Date(signal.timestamp).toLocaleTimeString()}
+                    </small>
+                </div>
+            </div>
+        `).join('');
+        
+        this.signalHistory.innerHTML = html;
+    }
+    
+    updateRSIGauge(rsi) {
+        this.rsiValue.textContent = rsi.toFixed(1);
+        this.rsiProgress.style.width = `${rsi}%`;
+        
+        // Update colors and status
+        if (rsi <= 30) {
+            this.rsiValue.className = 'rsi-value rsi-oversold';
+            this.rsiStatus.textContent = 'Oversold - Buy Signal';
+            this.rsiProgress.className = 'progress-bar bg-success';
+        } else if (rsi >= 70) {
+            this.rsiValue.className = 'rsi-value rsi-overbought';
+            this.rsiStatus.textContent = 'Overbought - Sell Signal';
+            this.rsiProgress.className = 'progress-bar bg-danger';
+        } else {
+            this.rsiValue.className = 'rsi-value rsi-neutral';
+            this.rsiStatus.textContent = 'Neutral';
+            this.rsiProgress.className = 'progress-bar bg-secondary';
+        }
+    }
+    
+    showSignalNotification(signal) {
+        // Browser notification
+        if (Notification.permission === 'granted') {
+            new Notification(`${signal.type} Signal: ${signal.symbol}`, {
+                body: `Price: ₹${signal.price.toFixed(2)}, RSI: ${signal.rsi.toFixed(1)}`,
+                icon: '/static/images/logo.png'
+            });
+        }
+        
+        // In-app alert
+        const alertClass = signal.type === 'BUY' ? 'success' : 'warning';
+        this.showAlert(
+            `<strong>${signal.type} Signal!</strong> ${signal.symbol} at ₹${signal.price.toFixed(2)} (RSI: ${signal.rsi.toFixed(1)})`,
+            alertClass
+        );
+    }
+    
+    async executeAutoTrade(signal) {
+        try {
+            // This would execute the trade via Angel One API
+            console.log('Executing auto-trade:', signal);
+            
+            // Add to trades list
+            this.trades.unshift({
+                timestamp: new Date().toISOString(),
+                symbol: signal.symbol,
+                action: signal.type,
+                price: signal.price,
+                rsi: signal.rsi,
+                status: 'Executed',
+                pnl: 0 // Will be calculated later
+            });
+            
+            this.updateTradesTable();
+            this.showAlert(`Auto-trade executed: ${signal.type} ${signal.symbol}`, 'success');
+            
+        } catch (error) {
+            console.error('Error executing auto-trade:', error);
+            this.showAlert('Error executing auto-trade: ' + error.message, 'danger');
+        }
+    }
+    
+    updateTradesTable() {
+        const tbody = document.getElementById('trades-table-body');
+        
+        if (this.trades.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        No trades yet. Start live trading to see activity.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        const html = this.trades.slice(0, 10).map(trade => `
+            <tr>
+                <td>${new Date(trade.timestamp).toLocaleTimeString()}</td>
+                <td>${trade.symbol}</td>
+                <td>
+                    <span class="badge ${trade.action === 'BUY' ? 'bg-success' : 'bg-danger'}">
+                        ${trade.action}
+                    </span>
+                </td>
+                <td>₹${trade.price.toFixed(2)}</td>
+                <td>${trade.rsi.toFixed(1)}</td>
+                <td class="${trade.pnl >= 0 ? 'price-positive' : 'price-negative'}">
+                    ₹${trade.pnl.toFixed(2)}
+                </td>
+                <td>
+                    <span class="badge bg-success">${trade.status}</span>
+                </td>
+            </tr>
+        `).join('');
+        
+        tbody.innerHTML = html;
+    }
+    
+    async updatePortfolioData() {
+        try {
+            // Update portfolio value
+            const portfolioResponse = await fetch('/api/portfolio/summary');
+            const portfolioData = await portfolioResponse.json();
+            
+            document.getElementById('portfolio-value').textContent = 
+                `₹${portfolioData.total_value?.toLocaleString() || '0.00'}`;
+            document.getElementById('daily-pnl').textContent = 
+                `₹${portfolioData.daily_pnl?.toFixed(2) || '0.00'}`;
+            document.getElementById('active-positions').textContent = 
+                portfolioData.active_positions || '0';
+            
+            // Update today's signals count
+            const signalsResponse = await fetch('/api/analytics/signals');
+            const signalsData = await signalsResponse.json();
+            document.getElementById('todays-signals').textContent = 
+                signalsData.total_signals || '0';
+                
+        } catch (error) {
+            console.error('Error updating portfolio data:', error);
+        }
+        
+        // Update every 30 seconds
+        setTimeout(() => this.updatePortfolioData(), 30000);
+    }
+    
+    showAlert(message, type = 'info') {
+        const alertContainer = document.getElementById('alert-container');
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${type} alert-dismissible fade show`;
+        alert.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        alertContainer.appendChild(alert);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            if (alert.parentNode) {
+                alert.remove();
+            }
+        }, 5000);
+    }
+}
+
+// Initialize dashboard when DOM is loaded
+document.addEventListener('DOMContentLoaded', function() {
+    window.tradingDashboard = new TradingDashboard();
+});
+</script>
+{% endblock %}

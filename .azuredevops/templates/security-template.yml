@@ -1,0 +1,274 @@
+# Security and Compliance Pipeline Template
+# Additional security scanning and compliance checks
+
+parameters:
+- name: environment
+  type: string
+- name: skipSecurityScans
+  type: boolean
+  default: false
+
+steps:
+
+# Infrastructure security scanning with Checkov
+- task: Bash@3
+  displayName: 'Infrastructure Security Scan (Checkov)'
+  condition: and(succeeded(), eq('${{ parameters.skipSecurityScans }}', false))
+  inputs:
+    targetType: 'inline'
+    script: |
+      echo "Installing Checkov for infrastructure security scanning..."
+      pip install checkov
+      
+      echo "Scanning Bicep templates for security issues..."
+      checkov -f infra/main.bicep --framework bicep --output json --output-file checkov-report.json || true
+      checkov -f infra/main.bicep --framework bicep
+      
+      echo "Scanning Docker configuration..."
+      checkov -f Dockerfile --framework dockerfile || true
+  workingDirectory: '$(System.ArtifactsDirectory)/rsi-trading-system'
+  continueOnError: true
+
+# Container security scanning with Trivy
+- task: Bash@3
+  displayName: 'Container Security Scan (Trivy)'
+  condition: and(succeeded(), eq('${{ parameters.skipSecurityScans }}', false))
+  inputs:
+    targetType: 'inline'
+    script: |
+      echo "Installing Trivy scanner..."
+      sudo apt-get update
+      sudo apt-get install wget apt-transport-https gnupg lsb-release -y
+      wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo apt-key add -
+      echo "deb https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee -a /etc/apt/sources.list.d/trivy.list
+      sudo apt-get update
+      sudo apt-get install trivy -y
+      
+      echo "Scanning filesystem for vulnerabilities..."
+      trivy fs --exit-code 0 --severity HIGH,CRITICAL . || true
+      
+      echo "Generating vulnerability report..."
+      trivy fs --format json --output trivy-report.json . || true
+  workingDirectory: '$(System.ArtifactsDirectory)/rsi-trading-system'
+  continueOnError: true
+
+# Python dependency security scan with Safety
+- task: Bash@3
+  displayName: 'Python Dependencies Security Scan (Safety)'
+  condition: and(succeeded(), eq('${{ parameters.skipSecurityScans }}', false))
+  inputs:
+    targetType: 'inline'
+    script: |
+      echo "Installing Safety for dependency scanning..."
+      pip install safety
+      
+      echo "Scanning Python dependencies for known vulnerabilities..."
+      safety check --json --output safety-report.json || true
+      safety check || true
+  workingDirectory: '$(System.ArtifactsDirectory)/rsi-trading-system'
+  continueOnError: true
+
+# Secrets scanning with TruffleHog
+- task: Bash@3
+  displayName: 'Secrets Scanning (TruffleHog)'
+  condition: and(succeeded(), eq('${{ parameters.skipSecurityScans }}', false))
+  inputs:
+    targetType: 'inline'
+    script: |
+      echo "Installing TruffleHog for secrets scanning..."
+      pip install truffleHog
+      
+      echo "Scanning for exposed secrets..."
+      truffleHog --json $(System.ArtifactsDirectory)/rsi-trading-system > truffleHog-report.json || true
+      
+      # Count potential secrets found
+      secret_count=$(cat truffleHog-report.json | wc -l)
+      echo "Potential secrets found: $secret_count"
+      
+      if [ $secret_count -gt 0 ]; then
+        echo "WARNING: Potential secrets detected in codebase"
+        echo "Please review truffleHog-report.json for details"
+      fi
+  continueOnError: true
+
+# License compliance check
+- task: Bash@3
+  displayName: 'License Compliance Check'
+  inputs:
+    targetType: 'inline'
+    script: |
+      echo "Installing pip-licenses for license compliance..."
+      pip install pip-licenses
+      
+      echo "Generating license report..."
+      pip-licenses --format json --output-file licenses-report.json
+      pip-licenses --format plain
+      
+      echo "Checking for restrictive licenses..."
+      # Add your organization's license policy here
+      restrictive_licenses=("GPL" "AGPL" "SSPL")
+      
+      for license in "${restrictive_licenses[@]}"; do
+        if pip-licenses | grep -i "$license"; then
+          echo "WARNING: Restrictive license detected: $license"
+          echo "Please review license compatibility with your organization's policy"
+        fi
+      done
+  workingDirectory: '$(System.ArtifactsDirectory)/rsi-trading-system'
+  continueOnError: true
+
+# OWASP dependency check
+- task: Bash@3
+  displayName: 'OWASP Dependency Check'
+  condition: and(succeeded(), eq('${{ parameters.skipSecurityScans }}', false))
+  inputs:
+    targetType: 'inline'
+    script: |
+      echo "Installing OWASP Dependency Check..."
+      wget https://github.com/jeremylong/DependencyCheck/releases/download/v7.4.4/dependency-check-7.4.4-release.zip
+      unzip dependency-check-7.4.4-release.zip
+      
+      echo "Running OWASP dependency check..."
+      ./dependency-check/bin/dependency-check.sh \
+        --project "RSI Trading System" \
+        --scan . \
+        --format JSON \
+        --format HTML \
+        --out ./owasp-report \
+        --suppression ./dependency-check/suppressions.xml || true
+  workingDirectory: '$(System.ArtifactsDirectory)/rsi-trading-system'
+  continueOnError: true
+
+# Compliance report generation
+- task: Bash@3
+  displayName: 'Generate Compliance Report'
+  inputs:
+    targetType: 'inline'
+    script: |
+      echo "Generating comprehensive compliance report..."
+      
+      cat << 'EOF' > compliance-report.md
+# RSI Trading System - Security and Compliance Report
+
+## Build Information
+- **Build ID**: $(Build.BuildId)
+- **Build Date**: $(date)
+- **Environment**: ${{ parameters.environment }}
+- **Branch**: $(Build.SourceBranch)
+
+## Security Scans Summary
+
+### Infrastructure Security (Checkov)
+EOF
+      
+      if [ -f "checkov-report.json" ]; then
+        echo "- Infrastructure scan completed" >> compliance-report.md
+        checkov_issues=$(jq '.results.failed_checks | length' checkov-report.json 2>/dev/null || echo "0")
+        echo "- Issues found: $checkov_issues" >> compliance-report.md
+      else
+        echo "- Infrastructure scan: Not available" >> compliance-report.md
+      fi
+      
+      cat << 'EOF' >> compliance-report.md
+
+### Container Security (Trivy)
+EOF
+      
+      if [ -f "trivy-report.json" ]; then
+        echo "- Container scan completed" >> compliance-report.md
+        trivy_vulns=$(jq '.Results[].Vulnerabilities | length' trivy-report.json 2>/dev/null || echo "0")
+        echo "- Vulnerabilities found: $trivy_vulns" >> compliance-report.md
+      else
+        echo "- Container scan: Not available" >> compliance-report.md
+      fi
+      
+      cat << 'EOF' >> compliance-report.md
+
+### Dependency Security (Safety)
+EOF
+      
+      if [ -f "safety-report.json" ]; then
+        echo "- Dependency scan completed" >> compliance-report.md
+        safety_issues=$(jq '. | length' safety-report.json 2>/dev/null || echo "0")
+        echo "- Vulnerable packages found: $safety_issues" >> compliance-report.md
+      else
+        echo "- Dependency scan: Not available" >> compliance-report.md
+      fi
+      
+      cat << 'EOF' >> compliance-report.md
+
+### License Compliance
+EOF
+      
+      if [ -f "licenses-report.json" ]; then
+        echo "- License scan completed" >> compliance-report.md
+        total_packages=$(jq '. | length' licenses-report.json)
+        echo "- Total packages scanned: $total_packages" >> compliance-report.md
+      else
+        echo "- License scan: Not available" >> compliance-report.md
+      fi
+      
+      cat << 'EOF' >> compliance-report.md
+
+## Recommendations
+
+### High Priority
+- Review and remediate any HIGH or CRITICAL security findings
+- Ensure all secrets are properly stored in Key Vault
+- Validate license compatibility with organizational policies
+
+### Medium Priority
+- Address medium-severity infrastructure security issues
+- Update vulnerable dependencies where possible
+- Implement additional security headers in web application
+
+### Best Practices
+- Regular security scanning in CI/CD pipeline
+- Automated dependency updates
+- Security awareness training for development team
+
+## Compliance Status
+
+EOF
+      
+      # Determine overall compliance status
+      total_critical_issues=0
+      
+      if [ -f "checkov-report.json" ]; then
+        critical_infra=$(jq '.results.failed_checks | map(select(.severity == "CRITICAL")) | length' checkov-report.json 2>/dev/null || echo "0")
+        total_critical_issues=$((total_critical_issues + critical_infra))
+      fi
+      
+      if [ -f "trivy-report.json" ]; then
+        critical_vulns=$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL")] | length' trivy-report.json 2>/dev/null || echo "0")
+        total_critical_issues=$((total_critical_issues + critical_vulns))
+      fi
+      
+      if [ $total_critical_issues -eq 0 ]; then
+        echo "✅ **COMPLIANT** - No critical security issues detected" >> compliance-report.md
+      else
+        echo "❌ **NON-COMPLIANT** - $total_critical_issues critical issues found" >> compliance-report.md
+      fi
+      
+      cat << 'EOF' >> compliance-report.md
+
+---
+*Report generated by RSI Trading System CI/CD Pipeline*
+EOF
+      
+      echo "Compliance report generated successfully"
+  workingDirectory: '$(System.ArtifactsDirectory)/rsi-trading-system'
+
+# Publish security reports
+- task: PublishBuildArtifacts@1
+  displayName: 'Publish Security Reports'
+  condition: always()
+  inputs:
+    pathToPublish: '$(System.ArtifactsDirectory)/rsi-trading-system'
+    artifactName: 'security-reports-${{ parameters.environment }}'
+    publishLocation: 'Container'
+    includes: |
+      *-report.json
+      *-report.md
+      compliance-report.md
+      owasp-report/**/*

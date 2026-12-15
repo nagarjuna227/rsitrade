@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+
+{% block title %}Portfolio - RSI Trading System{% endblock %}
+
+{% block content %}
+<!-- Portfolio Overview -->
+<div class="row mb-4">
+    <!-- Portfolio Summary Cards -->
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Portfolio Value
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="portfolio-value">
+                            Loading...
+                        </div>
+                        <div class="small text-muted" id="portfolio-change">Loading...</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-wallet fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Total P&L
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold" id="total-pnl">
+                            <span class="text-success">Loading...</span>
+                        </div>
+                        <div class="small" id="pnl-percentage">+0.00%</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-chart-line fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Available Cash
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="available-cash">
+                            Loading...
+                        </div>
+                        <div class="small text-muted">Available balance</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-money-bill-wave fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Active Positions
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="active-positions-count">
+                            Loading...
+                        </div>
+                        <div class="small text-muted">Active holdings</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-briefcase fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Portfolio Charts Row -->
+<div class="row mb-4">
+    <!-- Portfolio Performance Chart -->
+    <div class="col-xl-8 col-lg-7">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">Portfolio Performance</h6>
+                <div class="dropdown no-arrow">
+                    <select class="form-select form-select-sm" id="performance-period" title="Select time period">
+                        <option value="1D">1 Day</option>
+                        <option value="1W">1 Week</option>
+                        <option value="1M" selected>1 Month</option>
+                        <option value="3M">3 Months</option>
+                        <option value="1Y">1 Year</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="portfolio-performance-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Asset Allocation -->
+    <div class="col-xl-4 col-lg-5">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-chart-pie me-2"></i>Asset Allocation
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-container small">
+                    <canvas id="allocation-chart"></canvas>
+                </div>
+                <div class="mt-3">
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="small font-weight-bold text-primary">Equity</div>
+                            <div id="equity-allocation">50.0%</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="small font-weight-bold text-success">Cash</div>
+                            <div id="cash-allocation">50.0%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Holdings Table -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-list me-2"></i>Current Holdings
+                </h6>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-outline-primary" onclick="refreshHoldings()" title="Refresh holdings">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-success" onclick="exportHoldings()" title="Export holdings">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="holdings-table">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>Company</th>
+                                <th>Quantity</th>
+                                <th>Avg. Price</th>
+                                <th>Current Price</th>
+                                <th>Investment</th>
+                                <th>Current Value</th>
+                                <th>P&L</th>
+                                <th>P&L %</th>
+                                <th>RSI</th>
+                                <th>Weight</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="holdings-tbody">
+                            <tr>
+                                <td colspan="12" class="text-center text-muted py-4">
+                                    <i class="fas fa-inbox fa-2x mb-2"></i>
+                                    <p>No holdings found</p>
+                                    <small>Start trading to see your positions here</small>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Trade History -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-history me-2"></i>Recent Trades
+                </h6>
+                <div class="btn-group">
+                    <select class="form-select form-select-sm" id="trade-filter" title="Filter trades">
+                        <option value="all">All Trades</option>
+                        <option value="today">Today</option>
+                        <option value="week">This Week</option>
+                        <option value="month">This Month</option>
+                    </select>
+                    <button class="btn btn-sm btn-outline-primary" onclick="viewAllTrades()" title="View all trades">
+                        View All
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover" id="trades-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Symbol</th>
+                                <th>Side</th>
+                                <th>Quantity</th>
+                                <th>Price</th>
+                                <th>Value</th>
+                                <th>RSI Entry</th>
+                                <th>P&L</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trades-tbody">
+                            <tr>
+                                <td colspan="10" class="text-center text-muted py-3">
+                                    <i class="fas fa-clock fa-lg mb-2"></i>
+                                    <p>No recent trades</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Risk Metrics -->
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-shield-alt me-2"></i>Risk Metrics
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-6 mb-3">
+                        <div class="text-xs font-weight-bold text-uppercase mb-1">Portfolio Beta</div>
+                        <div class="h6 mb-0" id="portfolio-beta">1.05</div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="text-xs font-weight-bold text-uppercase mb-1">Sharpe Ratio</div>
+                        <div class="h6 mb-0" id="sharpe-ratio">1.42</div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="text-xs font-weight-bold text-uppercase mb-1">Max Drawdown</div>
+                        <div class="h6 mb-0 text-danger" id="max-drawdown">-2.5%</div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="text-xs font-weight-bold text-uppercase mb-1">VaR (95%)</div>
+                        <div class="h6 mb-0 text-warning" id="var-95">-1.8%</div>
+                    </div>
+                </div>
+                
+                <!-- Risk Level Indicator -->
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small font-weight-bold">Risk Level</span>
+                        <span class="badge bg-success" id="risk-level">Low</span>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar bg-success" role="progressbar" style="width: 30%" id="risk-progress"></div>
+                    </div>
+                    <div class="d-flex justify-content-between mt-1">
+                        <small class="text-success">Low</small>
+                        <small class="text-warning">Medium</small>
+                        <small class="text-danger">High</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-bullseye me-2"></i>Performance Summary
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-6 mb-3">
+                        <div class="text-xs font-weight-bold text-uppercase mb-1">Total Return</div>
+                        <div class="h6 mb-0 text-success" id="total-return">+0.00%</div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="text-xs font-weight-bold text-uppercase mb-1">Annualized Return</div>
+                        <div class="h6 mb-0 text-info" id="annual-return">+18.7%</div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="text-xs font-weight-bold text-uppercase mb-1">Win Rate</div>
+                        <div class="h6 mb-0" id="win-rate">65%</div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="text-xs font-weight-bold text-uppercase mb-1">Avg. Hold Time</div>
+                        <div class="h6 mb-0" id="avg-hold-time">3.2 days</div>
+                    </div>
+                </div>
+
+                <!-- Performance vs Benchmark -->
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small font-weight-bold">vs NIFTY 50</span>
+                        <span class="badge bg-success" id="vs-benchmark">+8.2%</span>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar bg-success" role="progressbar" style="width: 70%" id="benchmark-progress"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/portfolio.js"></script>
+<script>
+    // Initialize portfolio page
+    document.addEventListener('DOMContentLoaded', function() {
+        initializePortfolio();
+        loadPortfolioData();
+        startPortfolioUpdates();
+    });
+</script>
+{% endblock %}

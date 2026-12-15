@@ -1,0 +1,4 @@
+# Add to requirements.txt
+asyncpg>=0.29.0
+sqlalchemy[asyncio]>=2.0.0
+alembic>=1.12.0

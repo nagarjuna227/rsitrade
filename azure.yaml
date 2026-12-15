@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+name: rsi-trading-system
+metadata:
+  template: rsi-trading-system@0.0.1-beta
+
+# Define the services to deploy
+services:
+  rsi-trading-system:
+    project: .
+    language: python
+    host: appservice
+    docker:
+      path: ./Dockerfile
+      context: .
+
+# Pipeline configuration for CI/CD
+pipeline:
+  provider: azdo
+  
+# Hooks for deployment lifecycle
+hooks:
+  # Pre-provision hook to validate configuration
+  preprovision:
+    shell: pwsh
+    run: |
+      Write-Host "🔍 Validating RSI Trading System configuration..."
+      if (-not (Test-Path "requirements.txt")) {
+        Write-Error "❌ requirements.txt not found"
+        exit 1
+      }
+      if (-not (Test-Path "Dockerfile")) {
+        Write-Error "❌ Dockerfile not found"  
+        exit 1
+      }
+      Write-Host "✅ Configuration validation passed"
+  
+  # Post-provision hook to set up database and secrets
+  postprovision:
+    shell: pwsh
+    run: |
+      Write-Host "🔧 Setting up RSI Trading System post-deployment configuration..."
+      
+      # Get the deployed resources
+      $resourceGroupName = azd env get-values --output json | ConvertFrom-Json | Select-Object -ExpandProperty AZURE_RESOURCE_GROUP_NAME
+      $webAppName = azd env get-values --output json | ConvertFrom-Json | Select-Object -ExpandProperty AZURE_WEBAPP_NAME
+      
+      Write-Host "📦 Resource Group: $resourceGroupName"
+      Write-Host "🌐 Web App: $webAppName"
+      
+      # Restart the web app to ensure new configuration is loaded
+      Write-Host "🔄 Restarting web app to load new configuration..."
+      az webapp restart --name $webAppName --resource-group $resourceGroupName
+      
+      Write-Host "✅ Post-deployment setup completed"
+  
+  # Pre-deploy hook to build and push Docker image
+  predeploy:
+    shell: pwsh
+    run: |
+      Write-Host "🔨 Building RSI Trading System Docker image..."
+      
+      # Get Container Registry details
+      $acrName = azd env get-values --output json | ConvertFrom-Json | Select-Object -ExpandProperty AZURE_CONTAINER_REGISTRY_NAME
+      $acrLoginServer = "$acrName.azurecr.io"
+      
+      # Login to ACR
+      Write-Host "🔐 Logging into Azure Container Registry..."
+      az acr login --name $acrName
+      
+      # Build and push Docker image
+      $imageName = "$acrLoginServer/rsi-trading-system:latest"
+      Write-Host "📦 Building image: $imageName"
+      
+      docker build -t $imageName .
+      docker push $imageName
+      
+      Write-Host "✅ Docker image built and pushed successfully"

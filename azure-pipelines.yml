@@ -1,0 +1,398 @@
+# RSI Trading System - Azure DevOps CI/CD Pipeline
+# Automated build, test, and deployment pipeline for algorithmic trading system
+
+trigger:
+  branches:
+    include:
+    - main
+    - develop
+  paths:
+    exclude:
+    - README.md
+    - docs/*
+    - .gitignore
+
+pr:
+  branches:
+    include:
+    - main
+  paths:
+    exclude:
+    - README.md
+    - docs/*
+
+# Pipeline variables
+variables:
+  # Build Configuration
+  buildConfiguration: 'Release'
+  dockerImageName: 'rsi-trading-system'
+  dockerImageTag: '$(Build.BuildId)'
+  
+  # Azure Configuration  
+  azureSubscription: 'rsi-trading-azure-connection'
+  resourceGroupName: 'rg-$(environmentName)'
+  
+  # Container Registry
+  containerRegistry: '$(containerRegistryName).azurecr.io'
+  
+  # Environment specific variables (set in Azure DevOps variable groups)
+  # - environmentName: 'rsitrading-prod' or 'rsitrading-dev'
+  # - containerRegistryName: Your ACR name
+  # - webAppName: Your Azure Web App name
+  # - keyVaultName: Your Key Vault name
+
+# Build agent pool
+pool:
+  vmImage: 'ubuntu-latest'
+
+# Pipeline stages
+stages:
+# Stage 1: Build and Test
+- stage: BuildAndTest
+  displayName: 'Build and Test RSI Trading System'
+  jobs:
+  - job: BuildJob
+    displayName: 'Build Application'
+    steps:
+    
+    # Checkout code
+    - checkout: self
+      displayName: 'Checkout Repository'
+      fetchDepth: 0
+    
+    # Setup Python environment
+    - task: UsePythonVersion@0
+      displayName: 'Set Python Version'
+      inputs:
+        versionSpec: '3.9'
+        addToPath: true
+    
+    # Cache Python dependencies
+    - task: Cache@2
+      displayName: 'Cache Python Dependencies'
+      inputs:
+        key: 'python | "$(Agent.OS)" | requirements.txt'
+        restoreKeys: |
+          python | "$(Agent.OS)"
+          python
+        path: $(Pipeline.Workspace)/.pip
+    
+    # Install Python dependencies
+    - script: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pytest-cov pytest-html
+      displayName: 'Install Python Dependencies'
+    
+    # Run code quality checks
+    - script: |
+        echo "Running code quality analysis..."
+        python -m flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
+        python -m flake8 src/ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+      displayName: 'Code Quality Analysis'
+      continueOnError: true
+    
+    # Run unit tests with coverage
+    - script: |
+        echo "Running RSI Trading System tests..."
+        python -m pytest tests/ \
+          --junitxml=test-results.xml \
+          --cov=src \
+          --cov-report=xml:coverage.xml \
+          --cov-report=html:htmlcov \
+          --html=test-report.html \
+          --self-contained-html \
+          -v
+      displayName: 'Run Unit Tests'
+      continueOnError: true
+    
+    # Publish test results
+    - task: PublishTestResults@2
+      displayName: 'Publish Test Results'
+      condition: succeededOrFailed()
+      inputs:
+        testResultsFiles: 'test-results.xml'
+        testRunTitle: 'RSI Trading System Tests'
+        failTaskOnFailedTests: false
+    
+    # Publish code coverage
+    - task: PublishCodeCoverageResults@1
+      displayName: 'Publish Code Coverage'
+      condition: succeededOrFailed()
+      inputs:
+        codeCoverageTool: 'Cobertura'
+        summaryFileLocation: 'coverage.xml'
+        reportDirectory: 'htmlcov'
+        failIfCoverageEmpty: false
+    
+    # Security scan with Bandit
+    - script: |
+        pip install bandit[toml]
+        bandit -r src/ -f json -o bandit-report.json || true
+        bandit -r src/ -f txt
+      displayName: 'Security Scan'
+      continueOnError: true
+    
+    # Build artifact for deployment
+    - script: |
+        echo "Creating deployment artifact..."
+        mkdir -p $(Build.ArtifactStagingDirectory)/app
+        cp -r src/ $(Build.ArtifactStagingDirectory)/app/
+        cp -r config/ $(Build.ArtifactStagingDirectory)/app/
+        cp -r infra/ $(Build.ArtifactStagingDirectory)/app/
+        cp -r scripts/ $(Build.ArtifactStagingDirectory)/app/
+        cp requirements.txt $(Build.ArtifactStagingDirectory)/app/
+        cp Dockerfile $(Build.ArtifactStagingDirectory)/app/
+        cp webapp.py $(Build.ArtifactStagingDirectory)/app/
+        cp azure.yaml $(Build.ArtifactStagingDirectory)/app/
+        cp docker-compose.yml $(Build.ArtifactStagingDirectory)/app/
+      displayName: 'Prepare Build Artifact'
+    
+    # Security and compliance scanning
+    - template: templates/security-template.yml@self
+      parameters:
+        environment: 'build'
+        skipSecurityScans: false
+    
+    # Publish build artifacts
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Build Artifacts'
+      inputs:
+        pathToPublish: '$(Build.ArtifactStagingDirectory)/app'
+        artifactName: 'rsi-trading-system'
+        publishLocation: 'Container'
+
+# Stage 2: Docker Build and Push
+- stage: DockerBuild
+  displayName: 'Build and Push Docker Image'
+  dependsOn: BuildAndTest
+  condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), eq(variables['Build.SourceBranch'], 'refs/heads/develop')))
+  jobs:
+  - job: DockerJob
+    displayName: 'Docker Build and Push'
+    steps:
+    
+    # Download build artifacts
+    - task: DownloadBuildArtifacts@0
+      displayName: 'Download Build Artifacts'
+      inputs:
+        artifactName: 'rsi-trading-system'
+        downloadPath: '$(System.ArtifactsDirectory)'
+    
+    # Copy artifacts to working directory
+    - script: |
+        cp -r $(System.ArtifactsDirectory)/rsi-trading-system/* $(Build.SourcesDirectory)/
+      displayName: 'Copy Artifacts to Working Directory'
+    
+    # Docker build and push
+    - task: Docker@2
+      displayName: 'Build Docker Image'
+      inputs:
+        containerRegistry: '$(dockerRegistryServiceConnection)'
+        repository: '$(dockerImageName)'
+        command: 'build'
+        Dockerfile: 'Dockerfile'
+        tags: |
+          $(dockerImageTag)
+          latest
+        arguments: '--no-cache'
+    
+    - task: Docker@2
+      displayName: 'Push Docker Image'
+      inputs:
+        containerRegistry: '$(dockerRegistryServiceConnection)'
+        repository: '$(dockerImageName)'
+        command: 'push'
+        tags: |
+          $(dockerImageTag)
+          latest
+    
+    # Container image security scan
+    - script: |
+        echo "Running container security scan..."
+        # Install Trivy scanner
+        sudo apt-get update
+        sudo apt-get install wget apt-transport-https gnupg lsb-release -y
+        wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo apt-key add -
+        echo "deb https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee -a /etc/apt/sources.list.d/trivy.list
+        sudo apt-get update
+        sudo apt-get install trivy -y
+        
+        # Scan the image
+        trivy image --exit-code 0 --severity HIGH,CRITICAL $(containerRegistry)/$(dockerImageName):$(dockerImageTag) || true
+      displayName: 'Container Security Scan'
+      continueOnError: true
+
+# Stage 3: Deploy to Development
+- stage: DeployDev
+  displayName: 'Deploy to Development'
+  dependsOn: DockerBuild
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/develop'))
+  variables:
+  - group: rsi-trading-dev-variables
+  jobs:
+  - deployment: DeployDevJob
+    displayName: 'Deploy to Development Environment'
+    environment: 'rsi-trading-development'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - template: templates/deploy-template.yml
+            parameters:
+              environment: 'development'
+              azureSubscription: '$(azureSubscription)'
+              resourceGroupName: '$(resourceGroupName)'
+              webAppName: '$(webAppName)'
+              containerRegistry: '$(containerRegistry)'
+              dockerImageName: '$(dockerImageName)'
+              dockerImageTag: '$(dockerImageTag)'
+
+# Stage 4: Deploy to Production
+- stage: DeployProd
+  displayName: 'Deploy to Production'
+  dependsOn: DockerBuild
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  variables:
+  - group: rsi-trading-prod-variables
+  jobs:
+  - deployment: DeployProdJob
+    displayName: 'Deploy to Production Environment'
+    environment: 'rsi-trading-production'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - template: templates/deploy-template.yml
+            parameters:
+              environment: 'production'
+              azureSubscription: '$(azureSubscription)'
+              resourceGroupName: '$(resourceGroupName)'
+              webAppName: '$(webAppName)'
+              containerRegistry: '$(containerRegistry)'
+              dockerImageName: '$(dockerImageName)'
+              dockerImageTag: '$(dockerImageTag)'
+
+# Stage 5: Post-Deployment Testing
+- stage: PostDeploymentTests
+  displayName: 'Post-Deployment Validation'
+  dependsOn: 
+  - DeployDev
+  - DeployProd
+  condition: or(succeeded('DeployDev'), succeeded('DeployProd'))
+  jobs:
+  - job: IntegrationTests
+    displayName: 'Integration and Smoke Tests'
+    steps:
+    
+    # Set environment URL based on branch
+    - script: |
+        if [ "$(Build.SourceBranch)" = "refs/heads/main" ]; then
+          echo "##vso[task.setvariable variable=AppUrl]https://$(webAppName).azurewebsites.net"
+          echo "Testing Production Environment"
+        else
+          echo "##vso[task.setvariable variable=AppUrl]https://$(webAppName)-dev.azurewebsites.net"
+          echo "Testing Development Environment"
+        fi
+      displayName: 'Set Environment URL'
+    
+    # Wait for application to be ready
+    - script: |
+        echo "Waiting for application to be ready..."
+        sleep 60
+      displayName: 'Wait for Application Startup'
+    
+    # Health check
+    - script: |
+        echo "Running health check on $(AppUrl)"
+        curl -f $(AppUrl)/health || exit 1
+      displayName: 'Health Check'
+    
+    # API endpoint tests
+    - script: |
+        echo "Testing API endpoints..."
+        
+        # Test status endpoint
+        echo "Testing /status endpoint..."
+        curl -f $(AppUrl)/status
+        
+        # Test positions endpoint
+        echo "Testing /positions endpoint..."
+        curl -f $(AppUrl)/positions
+        
+        # Test demo backtest
+        echo "Testing /backtest-demo endpoint..."
+        curl -f $(AppUrl)/backtest-demo
+        
+        echo "All API tests passed!"
+      displayName: 'API Integration Tests'
+    
+    # Performance baseline test
+    - script: |
+        pip install requests
+        python << 'EOF'
+import requests
+import time
+
+url = '$(AppUrl)'
+print(f'Testing performance baseline for {url}')
+
+# Test response times
+start_time = time.time()
+response = requests.get(f'{url}/health')
+response_time = (time.time() - start_time) * 1000
+
+print(f'Health endpoint response time: {response_time:.2f}ms')
+
+if response_time > 5000:  # 5 second threshold
+    print('WARNING: Response time is high')
+    exit(1)
+
+print('Performance baseline test passed!')
+EOF
+      displayName: 'Performance Baseline Test'
+    
+    # Generate deployment report
+    - script: |
+        echo "Generating deployment report..."
+        
+        cat << EOF > deployment-report.md
+# RSI Trading System Deployment Report
+
+## Build Information
+- **Build ID**: $(Build.BuildId)
+- **Build Number**: $(Build.BuildNumber)
+- **Source Branch**: $(Build.SourceBranch)
+- **Commit**: $(Build.SourceVersion)
+- **Build Date**: $(date)
+
+## Deployment Information
+- **Environment**: $(if [ "$(Build.SourceBranch)" = "refs/heads/main" ]; then echo "Production"; else echo "Development"; fi)
+- **Application URL**: $(AppUrl)
+- **Docker Image**: $(containerRegistry)/$(dockerImageName):$(dockerImageTag)
+
+## Test Results
+- ✅ Health Check: Passed
+- ✅ API Integration Tests: Passed  
+- ✅ Performance Baseline: Passed
+
+## Next Steps
+1. Configure Angel One API credentials in Key Vault
+2. Run comprehensive backtesting validation
+3. Monitor Application Insights for performance metrics
+4. Set up trading alerts and notifications
+
+---
+*Generated by Azure DevOps Pipeline*
+EOF
+        
+        echo "Deployment report generated successfully"
+      displayName: 'Generate Deployment Report'
+    
+    # Publish deployment report
+    - task: PublishBuildArtifacts@1
+      displayName: 'Publish Deployment Report'
+      inputs:
+        pathToPublish: 'deployment-report.md'
+        artifactName: 'deployment-report'
+        publishLocation: 'Container'

@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - RSI Trading System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Alert Bar -->
+    <div class="col-12">
+        <div id="alert-container"></div>
+    </div>
+</div>
+
+<!-- Key Metrics Row -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Portfolio Value
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="portfolio-value">
+                            ₹1,00,000.00
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-wallet fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Daily P&L
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold" id="daily-pnl">
+                            <span class="text-success">+₹0.00</span>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-chart-line fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Active Positions
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="active-positions">
+                            0
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-clipboard-list fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Today's Signals
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="todays-signals">
+                            0
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-bell fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row">
+    <!-- RSI Chart -->
+    <div class="col-xl-8 col-lg-7">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">RSI Analysis & Price Chart</h6>
+                <div class="dropdown no-arrow">
+                    <select class="form-select form-select-sm" id="symbol-selector">
+                        <option value="RELIANCE-EQ">RELIANCE</option>
+                        <option value="TCS-EQ">TCS</option>
+                        <option value="HDFCBANK-EQ">HDFC Bank</option>
+                        <option value="HINDUNILVR-EQ">Hindustan Unilever</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="position: relative; height: 400px;">
+                    <canvas id="rsi-price-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trading Controls -->
+    <div class="col-xl-4 col-lg-5">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-robot me-2"></i>Trading Controls
+                </h6>
+            </div>
+            <div class="card-body">
+                <!-- Trading Status -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-bold">Auto Trading:</span>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="auto-trading-toggle">
+                            <label class="form-check-label" for="auto-trading-toggle" id="trading-status-label">
+                                Disabled
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Strategy Parameters -->
+                <div class="mb-3">
+                    <h6 class="text-secondary">Strategy Parameters</h6>
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="form-label small">RSI Period</label>
+                            <input type="number" class="form-control form-control-sm" value="14" id="rsi-period">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Risk %</label>
+                            <input type="number" class="form-control form-control-sm" value="1" step="0.1" id="risk-percent">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="form-label small">Oversold</label>
+                            <input type="number" class="form-control form-control-sm" value="30" id="oversold-threshold">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Overbought</label>
+                            <input type="number" class="form-control form-control-sm" value="70" id="overbought-threshold">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success btn-sm" onclick="saveStrategy()">
+                        <i class="fas fa-save me-1"></i>Save Settings
+                    </button>
+                    <button class="btn btn-info btn-sm" onclick="runBacktest()">
+                        <i class="fas fa-history me-1"></i>Quick Backtest
+                    </button>
+                    <button class="btn btn-warning btn-sm" onclick="forceSync()">
+                        <i class="fas fa-sync me-1"></i>Sync Positions
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Signals -->
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-signal me-2"></i>Recent Signals
+                </h6>
+            </div>
+            <div class="card-body">
+                <div id="recent-signals">
+                    <div class="text-muted text-center py-3">
+                        <i class="fas fa-clock fa-2x mb-2"></i>
+                        <p>No recent signals</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Positions & Watchlist Row -->
+<div class="row">
+    <!-- Current Positions -->
+    <div class="col-lg-8">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-briefcase me-2"></i>Current Positions
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="positions-table">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>Qty</th>
+                                <th>Entry Price</th>
+                                <th>Current Price</th>
+                                <th>P&L</th>
+                                <th>P&L %</th>
+                                <th>RSI</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">
+                                    <i class="fas fa-inbox fa-2x mb-2"></i>
+                                    <p>No active positions</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Market Overview -->
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-chart-pie me-2"></i>Market Overview
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="position: relative; height: 250px;">
+                    <canvas id="sector-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/dashboard-charts.js"></script>
+<script>
+    // Initialize dashboard
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeDashboard();
+        startRealtimeUpdates();
+    });
+</script>
+{% endblock %}

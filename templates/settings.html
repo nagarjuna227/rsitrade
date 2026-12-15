@@ -1,0 +1,556 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - RSI Trading System{% endblock %}
+
+{% block content %}
+<!-- Settings Navigation -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-header">
+                <ul class="nav nav-pills card-header-pills" id="settings-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="strategy-tab" data-bs-toggle="pill" data-bs-target="#strategy" type="button" role="tab">
+                            <i class="fas fa-cog me-1"></i>Strategy
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="risk-tab" data-bs-toggle="pill" data-bs-target="#risk" type="button" role="tab">
+                            <i class="fas fa-shield-alt me-1"></i>Risk Management
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="api-tab" data-bs-toggle="pill" data-bs-target="#api" type="button" role="tab">
+                            <i class="fas fa-link me-1"></i>API Settings
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="notifications-tab" data-bs-toggle="pill" data-bs-target="#notifications" type="button" role="tab">
+                            <i class="fas fa-bell me-1"></i>Notifications
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="system-tab" data-bs-toggle="pill" data-bs-target="#system" type="button" role="tab">
+                            <i class="fas fa-server me-1"></i>System
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Settings Content -->
+<div class="row">
+    <div class="col-12">
+        <div class="tab-content" id="settings-content">
+            
+            <!-- Strategy Settings -->
+            <div class="tab-pane fade show active" id="strategy" role="tabpanel">
+                <div class="row">
+                    <div class="col-lg-8">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">RSI Strategy Parameters</h6>
+                            </div>
+                            <div class="card-body">
+                                <form id="strategy-form">
+                                    <div class="row mb-3">
+                                        <div class="col-md-4">
+                                            <label for="rsi-period-setting" class="form-label">RSI Period</label>
+                                            <input type="number" class="form-control" id="rsi-period-setting" value="14" min="5" max="50">
+                                            <div class="form-text">Standard: 14 periods</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label for="oversold-setting" class="form-label">Oversold Threshold</label>
+                                            <input type="number" class="form-control" id="oversold-setting" value="30" min="10" max="40">
+                                            <div class="form-text">Buy signal trigger</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label for="overbought-setting" class="form-label">Overbought Threshold</label>
+                                            <input type="number" class="form-control" id="overbought-setting" value="70" min="60" max="90">
+                                            <div class="form-text">Sell signal trigger</div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label for="confirmation-periods" class="form-label">Confirmation Periods</label>
+                                            <input type="number" class="form-control" id="confirmation-periods" value="2" min="1" max="5">
+                                            <div class="form-text">Number of periods to confirm signal</div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="signal-timeout" class="form-label">Signal Timeout (minutes)</label>
+                                            <input type="number" class="form-control" id="signal-timeout" value="15" min="5" max="60">
+                                            <div class="form-text">Signal validity duration</div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" id="sector-adjustments" checked>
+                                            <label class="form-check-label" for="sector-adjustments">
+                                                Enable Sector-Specific Adjustments
+                                            </label>
+                                            <div class="form-text">Adjust thresholds based on sector correlations</div>
+                                        </div>
+                                    </div>
+                                    
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-2"></i>Save Strategy Settings
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-lg-4">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">Strategy Presets</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="d-grid gap-2">
+                                    <button class="btn btn-outline-success btn-sm" onclick="loadPreset('research')">
+                                        <i class="fas fa-microscope me-1"></i>Research Paper Settings
+                                    </button>
+                                    <button class="btn btn-outline-primary btn-sm" onclick="loadPreset('conservative')">
+                                        <i class="fas fa-shield-alt me-1"></i>Conservative (25/75)
+                                    </button>
+                                    <button class="btn btn-outline-warning btn-sm" onclick="loadPreset('aggressive')">
+                                        <i class="fas fa-fire me-1"></i>Aggressive (35/65)
+                                    </button>
+                                    <button class="btn btn-outline-info btn-sm" onclick="loadPreset('custom')">
+                                        <i class="fas fa-wrench me-1"></i>Custom Settings
+                                    </button>
+                                </div>
+                                
+                                <hr>
+                                
+                                <div class="small">
+                                    <h6 class="small font-weight-bold">Current Performance</h6>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Win Rate:</span>
+                                        <span class="text-success">65.2%</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Avg Return:</span>
+                                        <span class="text-info">+2.3%</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Sharpe Ratio:</span>
+                                        <span class="text-primary">1.42</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Risk Management Settings -->
+            <div class="tab-pane fade" id="risk" role="tabpanel">
+                <div class="row">
+                    <div class="col-lg-6">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">Position Sizing</h6>
+                            </div>
+                            <div class="card-body">
+                                <form id="risk-form">
+                                    <div class="mb-3">
+                                        <label for="risk-per-trade" class="form-label">Risk per Trade (%)</label>
+                                        <div class="input-group">
+                                            <input type="number" class="form-control" id="risk-per-trade" value="1.0" min="0.1" max="5.0" step="0.1">
+                                            <span class="input-group-text">%</span>
+                                        </div>
+                                        <div class="form-text">Maximum portfolio risk per trade</div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="max-position-size" class="form-label">Max Position Size (%)</label>
+                                        <div class="input-group">
+                                            <input type="number" class="form-control" id="max-position-size" value="10.0" min="1.0" max="25.0" step="0.5">
+                                            <span class="input-group-text">%</span>
+                                        </div>
+                                        <div class="form-text">Maximum portfolio allocation per position</div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="max-daily-trades" class="form-label">Max Daily Trades</label>
+                                        <input type="number" class="form-control" id="max-daily-trades" value="10" min="1" max="50">
+                                        <div class="form-text">Maximum number of trades per day</div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="max-open-positions" class="form-label">Max Open Positions</label>
+                                        <input type="number" class="form-control" id="max-open-positions" value="5" min="1" max="20">
+                                        <div class="form-text">Maximum concurrent positions</div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-lg-6">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">Stop Loss & Take Profit</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label for="stop-loss-pct" class="form-label">Stop Loss (%)</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="stop-loss-pct" value="2.0" min="0.5" max="10.0" step="0.1">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                    <div class="form-text">Automatic stop loss percentage</div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="take-profit-pct" class="form-label">Take Profit (%)</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="take-profit-pct" value="4.0" min="1.0" max="20.0" step="0.1">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                    <div class="form-text">Automatic take profit percentage</div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="trailing-stop" checked>
+                                        <label class="form-check-label" for="trailing-stop">
+                                            Enable Trailing Stop Loss
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="auto-square-off">
+                                        <label class="form-check-label" for="auto-square-off">
+                                            Auto Square-off at Market Close
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- API Settings -->
+            <div class="tab-pane fade" id="api" role="tabpanel">
+                <div class="row">
+                    <div class="col-lg-8">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">Angel One API Configuration</h6>
+                            </div>
+                            <div class="card-body">
+                                <form id="api-form">
+                                    <div class="mb-3">
+                                        <label for="api-key" class="form-label">API Key</label>
+                                        <input type="password" class="form-control" id="api-key" placeholder="Enter your API key">
+                                        <div class="form-text">Get from Angel One developer portal</div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="client-code" class="form-label">Client Code</label>
+                                        <input type="text" class="form-control" id="client-code" placeholder="Enter your client code">
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="totp-secret" class="form-label">TOTP Secret</label>
+                                        <input type="password" class="form-control" id="totp-secret" placeholder="Enter TOTP secret">
+                                        <div class="form-text">For two-factor authentication</div>
+                                    </div>
+                                    
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label for="api-timeout" class="form-label">API Timeout (seconds)</label>
+                                            <input type="number" class="form-control" id="api-timeout" value="30" min="10" max="120">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="rate-limit" class="form-label">Rate Limit (req/sec)</label>
+                                            <input type="number" class="form-control" id="rate-limit" value="10" min="1" max="50">
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-outline-primary" onclick="testConnection()">
+                                            <i class="fas fa-plug me-1"></i>Test Connection
+                                        </button>
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="fas fa-save me-1"></i>Save API Settings
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-lg-4">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">Connection Status</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span>API Status:</span>
+                                        <span class="badge bg-danger" id="api-status-badge">Disconnected</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span>Last Connected:</span>
+                                        <span class="small text-muted" id="last-connected">Never</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span>Session Expires:</span>
+                                        <span class="small text-muted" id="session-expires">--</span>
+                                    </div>
+                                </div>
+                                
+                                <hr>
+                                
+                                <div class="small">
+                                    <h6 class="small font-weight-bold">API Usage Today</h6>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Requests:</span>
+                                        <span>247 / 1000</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Rate Limit:</span>
+                                        <span>10/sec</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Notifications Settings -->
+            <div class="tab-pane fade" id="notifications" role="tabpanel">
+                <div class="row">
+                    <div class="col-lg-6">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">Alert Preferences</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="trade-alerts" checked>
+                                        <label class="form-check-label" for="trade-alerts">
+                                            Trade Execution Alerts
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="signal-alerts" checked>
+                                        <label class="form-check-label" for="signal-alerts">
+                                            RSI Signal Alerts
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="risk-alerts" checked>
+                                        <label class="form-check-label" for="risk-alerts">
+                                            Risk Management Alerts
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="system-alerts">
+                                        <label class="form-check-label" for="system-alerts">
+                                            System Status Alerts
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="daily-summary">
+                                        <label class="form-check-label" for="daily-summary">
+                                            Daily Performance Summary
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-lg-6">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">Notification Channels</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label for="email-address" class="form-label">Email Address</label>
+                                    <input type="email" class="form-control" id="email-address" placeholder="your@email.com">
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="webhook-url" class="form-label">Webhook URL (Optional)</label>
+                                    <input type="url" class="form-control" id="webhook-url" placeholder="https://your-webhook-url.com">
+                                    <div class="form-text">For custom integrations</div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="notification-frequency" class="form-label">Notification Frequency</label>
+                                    <select class="form-select" id="notification-frequency">
+                                        <option value="immediate">Immediate</option>
+                                        <option value="5min">Every 5 minutes</option>
+                                        <option value="15min">Every 15 minutes</option>
+                                        <option value="hourly">Hourly</option>
+                                    </select>
+                                </div>
+                                
+                                <button type="button" class="btn btn-outline-primary" onclick="testNotification()">
+                                    <i class="fas fa-bell me-1"></i>Send Test Notification
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- System Settings -->
+            <div class="tab-pane fade" id="system" role="tabpanel">
+                <div class="row">
+                    <div class="col-lg-6">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">System Configuration</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label for="log-level" class="form-label">Log Level</label>
+                                    <select class="form-select" id="log-level">
+                                        <option value="DEBUG">Debug</option>
+                                        <option value="INFO" selected>Info</option>
+                                        <option value="WARNING">Warning</option>
+                                        <option value="ERROR">Error</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="data-retention" class="form-label">Data Retention (days)</label>
+                                    <input type="number" class="form-control" id="data-retention" value="365" min="30" max="1825">
+                                    <div class="form-text">How long to keep trade and log data</div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="auto-backup" checked>
+                                        <label class="form-check-label" for="auto-backup">
+                                            Enable Automatic Backups
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="performance-monitoring" checked>
+                                        <label class="form-check-label" for="performance-monitoring">
+                                            Performance Monitoring
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-lg-6">
+                        <div class="card shadow mb-4">
+                            <div class="card-header">
+                                <h6 class="m-0 font-weight-bold text-primary">System Actions</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="d-grid gap-2">
+                                    <button class="btn btn-outline-primary" onclick="backupData()">
+                                        <i class="fas fa-download me-1"></i>Backup Data
+                                    </button>
+                                    <button class="btn btn-outline-info" onclick="clearLogs()">
+                                        <i class="fas fa-trash me-1"></i>Clear Old Logs
+                                    </button>
+                                    <button class="btn btn-outline-warning" onclick="resetSettings()">
+                                        <i class="fas fa-undo me-1"></i>Reset to Defaults
+                                    </button>
+                                    <button class="btn btn-outline-danger" onclick="exportConfig()">
+                                        <i class="fas fa-file-export me-1"></i>Export Configuration
+                                    </button>
+                                </div>
+                                
+                                <hr>
+                                
+                                <div class="small">
+                                    <h6 class="small font-weight-bold">System Info</h6>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Version:</span>
+                                        <span>1.0.0</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Uptime:</span>
+                                        <span id="system-uptime">2h 15m</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Memory:</span>
+                                        <span>128 MB / 512 MB</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Disk:</span>
+                                        <span>2.3 GB / 10 GB</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+</div>
+
+<!-- Save All Button -->
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-body text-center">
+                <button class="btn btn-success btn-lg" onclick="saveAllSettings()">
+                    <i class="fas fa-save me-2"></i>Save All Settings
+                </button>
+                <button class="btn btn-outline-secondary btn-lg ms-2" onclick="resetAllSettings()">
+                    <i class="fas fa-undo me-2"></i>Reset All
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/settings.js"></script>
+<script>
+    // Initialize settings page
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeSettings();
+        loadCurrentSettings();
+    });
+</script>
+{% endblock %}

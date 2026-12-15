@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": {
+      "value": "${AZURE_ENV_NAME}"
+    },
+    "location": {
+      "value": "${AZURE_LOCATION}"
+    },
+    "appServicePlanSku": {
+      "value": "B1"
+    },
+    "postgresqlAdminLogin": {
+      "value": "rsiadmin"
+    },
+    "postgresqlAdminPassword": {
+      "value": "${POSTGRESQL_ADMIN_PASSWORD}"
+    },
+    "angelOneApiKey": {
+      "value": "${ANGEL_ONE_API_KEY}"
+    },
+    "angelOneClientId": {
+      "value": "${ANGEL_ONE_CLIENT_ID}"
+    },
+    "angelOnePin": {
+      "value": "${ANGEL_ONE_PIN}"
+    },
+    "angelOneTotpSecret": {
+      "value": "${ANGEL_ONE_TOTP_SECRET}"
+    }
+  }
+}

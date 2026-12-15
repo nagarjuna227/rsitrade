@@ -1,0 +1,70 @@
+pool:
+  vmImage: 'windows-latest'
+
+trigger:
+  branches:
+    include:    
+    - phase1
+ 
+stages:
+  - stage: Devbuild
+    variables:
+      - name: imagetag
+        value: '$(Build.BuildId)'
+      - template: dev_vars.yaml  
+      - name: dockerfilePath
+        value: 'Dockerfile'
+    jobs:
+    - job: Build
+      displayName: 'Dev Image Build'
+      pool:
+        vmImage: ubuntu-latest
+      steps:      
+        # Docker login to ACR
+      - task: CopyFiles@2
+        inputs:
+          SourceFolder: '$(Build.SourcesDirectory)'
+          Contents: |
+            src/**
+            requirements.txt
+            setup.py
+            README.md
+          TargetFolder: '$(Build.ArtifactStagingDirectory)'
+      - task: AzureCLI@2
+        displayName: 'Login to ACR'
+        inputs:
+          azureSubscription: 'AzRajFree'
+          scriptType: 'bash'
+          scriptLocation: 'inlineScript'
+          inlineScript: |
+            az acr login --name ${{ variables.ACRName }}
+
+        # Docker build and push to ACR
+      - task: AzureCLI@2
+        displayName: 'Build and Push to Dev ACR'
+        inputs:
+          azureSubscription: 'AzRajFree'
+          scriptType: 'bash'
+          scriptLocation: 'inlineScript'
+          inlineScript: |
+            acrLoginServer=$(az acr show --name ${{ variables.ACRName }} --query "loginServer" --output tsv)
+            docker build -t $acrLoginServer/${{ variables.repository }}:$(imageTag) -f Dockerfile .
+            docker push $acrLoginServer/${{ variables.repository }}:$(imageTag)
+
+  - stage: Development   
+    dependsOn: ["Devbuild"]
+    variables:
+    - template: dev_vars.yaml
+    jobs:
+    - job: DevDeployment
+      displayName: 'DevDeployment'
+      steps:
+      - task: AzureRmWebAppDeployment@4
+        inputs:
+          ConnectionType: 'AzureRM'
+          azureSubscription: 'AzRajFree'
+          appType: 'webAppContainer'
+          WebAppName: "rsibot"
+          DockerNamespace: ${{ variables.containerRegistry}}
+          DockerRepository: ${{ variables.repository}}
+          DockerImageTag: '$(Build.BuildId)'

@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+
+{% block title %}Backtest - RSI Trading System{% endblock %}
+
+{% block content %}
+<!-- Backtest Configuration -->
+<div class="row">
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-cog me-2"></i>Backtest Configuration
+                </h6>
+            </div>
+            <div class="card-body">
+                <form id="backtest-form">
+                    <!-- Symbol Selection -->
+                    <div class="mb-3">
+                        <label for="backtest-symbols" class="form-label">Symbols</label>
+                        <select multiple class="form-select" id="backtest-symbols" size="8">
+                            <!-- Banking & Financial Services -->
+                            <optgroup label="Banking & Financial">
+                                <option value="HDFCBANK-EQ" selected>HDFC Bank</option>
+                                <option value="ICICIBANK-EQ">ICICI Bank</option>
+                                <option value="KOTAKBANK-EQ">Kotak Mahindra Bank</option>
+                                <option value="SBIN-EQ">State Bank of India</option>
+                                <option value="AXISBANK-EQ">Axis Bank</option>
+                                <option value="INDUSINDBK-EQ">IndusInd Bank</option>
+                                <option value="BAJFINANCE-EQ">Bajaj Finance</option>
+                                <option value="HDFCLIFE-EQ">HDFC Life</option>
+                            </optgroup>
+                            
+                            <!-- IT & Technology -->
+                            <optgroup label="IT & Technology">
+                                <option value="TCS-EQ" selected>Tata Consultancy Services</option>
+                                <option value="INFY-EQ">Infosys</option>
+                                <option value="WIPRO-EQ">Wipro</option>
+                                <option value="HCLTECH-EQ">HCL Technologies</option>
+                                <option value="TECHM-EQ">Tech Mahindra</option>
+                                <option value="LTI-EQ">LTI Mindtree</option>
+                            </optgroup>
+                            
+                            <!-- Oil & Gas -->
+                            <optgroup label="Oil & Gas">
+                                <option value="RELIANCE-EQ" selected>Reliance Industries</option>
+                                <option value="ONGC-EQ">Oil & Natural Gas Corp</option>
+                                <option value="BPCL-EQ">Bharat Petroleum</option>
+                                <option value="IOC-EQ">Indian Oil Corporation</option>
+                                <option value="GAIL-EQ">GAIL India</option>
+                            </optgroup>
+                            
+                            <!-- FMCG -->
+                            <optgroup label="FMCG">
+                                <option value="HINDUNILVR-EQ">Hindustan Unilever</option>
+                                <option value="ITC-EQ">ITC</option>
+                                <option value="NESTLEIND-EQ">Nestle India</option>
+                                <option value="BRITANNIA-EQ">Britannia Industries</option>
+                                <option value="DABUR-EQ">Dabur India</option>
+                                <option value="GODREJCP-EQ">Godrej Consumer</option>
+                            </optgroup>
+                            
+                            <!-- Automobiles -->
+                            <optgroup label="Automobiles">
+                                <option value="MARUTI-EQ">Maruti Suzuki</option>
+                                <option value="TATAMOTORS-EQ">Tata Motors</option>
+                                <option value="M&M-EQ">Mahindra & Mahindra</option>
+                                <option value="BAJAJ-AUTO-EQ">Bajaj Auto</option>
+                                <option value="HEROMOTOCO-EQ">Hero MotoCorp</option>
+                                <option value="EICHERMOT-EQ">Eicher Motors</option>
+                            </optgroup>
+                            
+                            <!-- Pharmaceuticals -->
+                            <optgroup label="Pharmaceuticals">
+                                <option value="SUNPHARMA-EQ">Sun Pharmaceutical</option>
+                                <option value="DRREDDY-EQ">Dr. Reddy's Labs</option>
+                                <option value="CIPLA-EQ">Cipla</option>
+                                <option value="LUPIN-EQ">Lupin</option>
+                                <option value="BIOCON-EQ">Biocon</option>
+                                <option value="DIVISLAB-EQ">Divi's Laboratories</option>
+                            </optgroup>
+                            
+                            <!-- Metals & Mining -->
+                            <optgroup label="Metals & Mining">
+                                <option value="TATASTEEL-EQ">Tata Steel</option>
+                                <option value="JSWSTEEL-EQ">JSW Steel</option>
+                                <option value="HINDALCO-EQ">Hindalco Industries</option>
+                                <option value="SAIL-EQ">Steel Authority of India</option>
+                                <option value="VEDL-EQ">Vedanta</option>
+                                <option value="COALINDIA-EQ">Coal India</option>
+                            </optgroup>
+                            
+                            <!-- Telecom -->
+                            <optgroup label="Telecom">
+                                <option value="BHARTIARTL-EQ">Bharti Airtel</option>
+                                <option value="IDEA-EQ">Vodafone Idea</option>
+                            </optgroup>
+                            
+                            <!-- Infrastructure -->
+                            <optgroup label="Infrastructure">
+                                <option value="LT-EQ">Larsen & Toubro</option>
+                                <option value="NTPC-EQ">NTPC</option>
+                                <option value="POWERGRID-EQ">Power Grid Corp</option>
+                                <option value="ADANIPORTS-EQ">Adani Ports</option>
+                                <option value="ULTRACEMCO-EQ">UltraTech Cement</option>
+                            </optgroup>
+                            
+                            <!-- Consumer Goods -->
+                            <optgroup label="Consumer Goods">
+                                <option value="ASIANPAINT-EQ">Asian Paints</option>
+                                <option value="TITAN-EQ">Titan Company</option>
+                                <option value="BAJAJFINSV-EQ">Bajaj Finserv</option>
+                            </optgroup>
+                        </select>
+                        <div class="form-text">Hold Ctrl to select multiple symbols. Organized by sectors for easy selection.</div>
+                    </div>
+
+                    <!-- Date Range -->
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <label for="start-date" class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="start-date" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="end-date" class="form-label">End Date</label>
+                            <input type="date" class="form-control" id="end-date" required>
+                        </div>
+                    </div>
+
+                    <!-- Capital & Parameters -->
+                    <div class="mb-3">
+                        <label for="initial-capital" class="form-label">Initial Capital (₹)</label>
+                        <input type="number" class="form-control" id="initial-capital" value="100000" min="10000" step="1000">
+                    </div>
+
+                    <!-- Strategy Parameters -->
+                    <div class="mb-3">
+                        <h6 class="text-secondary">Strategy Parameters</h6>
+                        <div class="row">
+                            <div class="col-6 mb-2">
+                                <label for="bt-rsi-period" class="form-label small">RSI Period</label>
+                                <input type="number" class="form-control form-control-sm" id="bt-rsi-period" value="14" min="5" max="50">
+                            </div>
+                            <div class="col-6 mb-2">
+                                <label for="bt-risk-percent" class="form-label small">Risk %</label>
+                                <input type="number" class="form-control form-control-sm" id="bt-risk-percent" value="1" min="0.1" max="5" step="0.1">
+                            </div>
+                            <div class="col-6 mb-2">
+                                <label for="bt-oversold" class="form-label small">Oversold</label>
+                                <input type="number" class="form-control form-control-sm" id="bt-oversold" value="30" min="10" max="40">
+                            </div>
+                            <div class="col-6 mb-2">
+                                <label for="bt-overbought" class="form-label small">Overbought</label>
+                                <input type="number" class="form-control form-control-sm" id="bt-overbought" value="70" min="60" max="90">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Run Backtest -->
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-play me-2"></i>Run Backtest
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Quick Presets -->
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-bolt me-2"></i>Quick Presets
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary btn-sm" onclick="loadPreset('conservative')">
+                        <i class="fas fa-shield-alt me-1"></i>Conservative (RSI 25/75)
+                    </button>
+                    <button class="btn btn-outline-success btn-sm" onclick="loadPreset('standard')">
+                        <i class="fas fa-balance-scale me-1"></i>Standard (RSI 30/70)
+                    </button>
+                    <button class="btn btn-outline-warning btn-sm" onclick="loadPreset('aggressive')">
+                        <i class="fas fa-fire me-1"></i>Aggressive (RSI 35/65)
+                    </button>
+                    <button class="btn btn-outline-info btn-sm" onclick="loadPreset('research')">
+                        <i class="fas fa-microscope me-1"></i>Research Paper Settings
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Panel -->
+    <div class="col-lg-8">
+        <!-- Backtest Progress -->
+        <div class="card shadow mb-4" id="progress-card" style="display: none;">
+            <div class="card-body">
+                <h6><i class="fas fa-hourglass-half me-2"></i>Running Backtest...</h6>
+                <div class="progress">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                         role="progressbar" id="backtest-progress" style="width: 0%"></div>
+                </div>
+                <small class="text-muted mt-2" id="progress-text">Initializing...</small>
+            </div>
+        </div>
+
+        <!-- Results Summary -->
+        <div class="card shadow mb-4" id="results-card" style="display: none;">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-chart-bar me-2"></i>Backtest Results
+                </h6>
+            </div>
+            <div class="card-body">
+                <!-- Key Metrics -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <h4 class="text-success mb-0" id="total-return">+0.00%</h4>
+                            <small class="text-muted">Total Return</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <h4 class="text-info mb-0" id="annual-return">+0.00%</h4>
+                            <small class="text-muted">Annual Return</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <h4 class="text-warning mb-0" id="sharpe-ratio">0.00</h4>
+                            <small class="text-muted">Sharpe Ratio</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <h4 class="text-danger mb-0" id="max-drawdown">-0.00%</h4>
+                            <small class="text-muted">Max Drawdown</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Performance Chart -->
+                <div class="chart-container mb-4">
+                    <canvas id="performance-chart" height="300"></canvas>
+                </div>
+
+                <!-- Detailed Metrics -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Trading Statistics</h6>
+                        <table class="table table-sm">
+                            <tr><td>Total Trades:</td><td id="total-trades">0</td></tr>
+                            <tr><td>Winning Trades:</td><td id="winning-trades">0</td></tr>
+                            <tr><td>Win Rate:</td><td id="win-rate">0%</td></tr>
+                            <tr><td>Avg Trade Duration:</td><td id="avg-duration">0 days</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Risk Metrics</h6>
+                        <table class="table table-sm">
+                            <tr><td>Volatility:</td><td id="volatility">0%</td></tr>
+                            <tr><td>Beta:</td><td id="beta">0.00</td></tr>
+                            <tr><td>VaR (95%):</td><td id="var">0%</td></tr>
+                            <tr><td>Calmar Ratio:</td><td id="calmar">0.00</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Trade History -->
+        <div class="card shadow mb-4" id="trades-card" style="display: none;">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-history me-2"></i>Trade History
+                </h6>
+                <button class="btn btn-sm btn-outline-primary" onclick="exportBacktestResults()">
+                    <i class="fas fa-download me-1"></i>Export
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm" id="backtest-trades-table">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>Entry Date</th>
+                                <th>Exit Date</th>
+                                <th>Side</th>
+                                <th>Entry RSI</th>
+                                <th>Exit RSI</th>
+                                <th>P&L</th>
+                                <th>P&L %</th>
+                                <th>Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Trade history will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Default Welcome Panel -->
+<div class="row" id="welcome-panel">
+    <div class="col-12">
+        <div class="card shadow text-center">
+            <div class="card-body py-5">
+                <i class="fas fa-chart-line fa-4x text-muted mb-4"></i>
+                <h4 class="text-muted">RSI Strategy Backtesting</h4>
+                <p class="text-muted mb-4">
+                    Test your RSI trading strategy against historical data to validate performance
+                    and optimize parameters before live trading.
+                </p>
+                <p class="small text-muted">
+                    <strong>Research Target:</strong> 18.7% Annual Return | 1.42 Sharpe Ratio | Low Drawdown
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/backtest.js"></script>
+<script>
+    // Initialize backtest interface
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeBacktestInterface();
+        setDefaultDates();
+    });
+</script>
+{% endblock %}

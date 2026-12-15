@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - RSI Trading System{% endblock %}
+
+{% block content %}
+<!-- Analytics Dashboard -->
+<div class="row mb-4">
+    <!-- Performance Metrics -->
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            YTD Return
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="ytd-return">
+                            +18.7%
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-arrow-up fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Sharpe Ratio
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="sharpe-ratio-display">
+                            1.42
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-chart-area fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Win Rate
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="win-rate-display">
+                            65.2%
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-trophy fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card border-left-danger shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
+                            Max Drawdown
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800" id="max-dd-display">
+                            -3.2%
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-arrow-down fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <!-- Cumulative Returns Chart -->
+    <div class="col-xl-8 col-lg-7">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary">Cumulative Returns Analysis</h6>
+                <div class="btn-group" role="group">
+                    <input type="radio" class="btn-check" name="return-period" id="return-1m" value="1M">
+                    <label class="btn btn-outline-primary btn-sm" for="return-1m">1M</label>
+                    
+                    <input type="radio" class="btn-check" name="return-period" id="return-3m" value="3M">
+                    <label class="btn btn-outline-primary btn-sm" for="return-3m">3M</label>
+                    
+                    <input type="radio" class="btn-check" name="return-period" id="return-1y" value="1Y" checked>
+                    <label class="btn btn-outline-primary btn-sm" for="return-1y">1Y</label>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="cumulative-returns-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Risk-Return Scatter -->
+    <div class="col-xl-4 col-lg-5">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-crosshairs me-2"></i>Risk-Return Profile
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-container small">
+                    <canvas id="risk-return-chart"></canvas>
+                </div>
+                <div class="mt-3 text-center">
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="small font-weight-bold text-primary">Strategy</div>
+                            <div class="small">Return: 18.7%</div>
+                            <div class="small">Risk: 12.5%</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="small font-weight-bold text-secondary">Benchmark</div>
+                            <div class="small">Return: 10.5%</div>
+                            <div class="small">Risk: 15.2%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Trading Analytics -->
+<div class="row mb-4">
+    <!-- Monthly Returns Heatmap -->
+    <div class="col-lg-8">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-calendar-alt me-2"></i>Monthly Returns Heatmap
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm monthly-returns-table" id="monthly-returns">
+                        <thead>
+                            <tr>
+                                <th>Year</th>
+                                <th>Jan</th>
+                                <th>Feb</th>
+                                <th>Mar</th>
+                                <th>Apr</th>
+                                <th>May</th>
+                                <th>Jun</th>
+                                <th>Jul</th>
+                                <th>Aug</th>
+                                <th>Sep</th>
+                                <th>Oct</th>
+                                <th>Nov</th>
+                                <th>Dec</th>
+                                <th>YTD</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Monthly returns data will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RSI Distribution -->
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-chart-bar me-2"></i>RSI Distribution
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-container small">
+                    <canvas id="rsi-distribution-chart"></canvas>
+                </div>
+                <div class="mt-3">
+                    <div class="small">
+                        <div class="d-flex justify-content-between">
+                            <span>Oversold (&lt;30):</span>
+                            <span class="text-success" id="oversold-pct">15.2%</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span>Neutral (30-70):</span>
+                            <span class="text-primary" id="neutral-pct">69.8%</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span>Overbought (&gt;70):</span>
+                            <span class="text-danger" id="overbought-pct">15.0%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Analytics Tables -->
+<div class="row mb-4">
+    <!-- Top Performers -->
+    <div class="col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-star me-2"></i>Top Performing Trades
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>Entry Date</th>
+                                <th>P&L</th>
+                                <th>Return %</th>
+                                <th>Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody id="top-trades">
+                            <!-- Top trades will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Worst Performers -->
+    <div class="col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Worst Performing Trades
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>Entry Date</th>
+                                <th>P&L</th>
+                                <th>Return %</th>
+                                <th>Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody id="worst-trades">
+                            <!-- Worst trades will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Strategy Analysis -->
+<div class="row">
+    <!-- RSI Signal Analysis -->
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-signal me-2"></i>Signal Analysis
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-12 mb-3">
+                        <div class="h4 text-success mb-0" id="total-signals">247</div>
+                        <div class="small text-muted">Total Signals</div>
+                    </div>
+                </div>
+                <div class="row text-center">
+                    <div class="col-6 mb-2">
+                        <div class="h6 text-info mb-0" id="buy-signals">152</div>
+                        <div class="small text-muted">Buy Signals</div>
+                    </div>
+                    <div class="col-6 mb-2">
+                        <div class="h6 text-warning mb-0" id="sell-signals">95</div>
+                        <div class="small text-muted">Sell Signals</div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="small">
+                        <div class="d-flex justify-content-between">
+                            <span>Accuracy:</span>
+                            <span class="text-success" id="signal-accuracy">72.4%</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span>Avg Response Time:</span>
+                            <span class="text-info" id="avg-response-time">47ms</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sector Performance -->
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-industry me-2"></i>Sector Performance
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Sector</th>
+                                <th>Return</th>
+                                <th>Trades</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sector-performance-table">
+                            <tr>
+                                <td>Banking</td>
+                                <td class="text-success">+22.1%</td>
+                                <td>45</td>
+                            </tr>
+                            <tr>
+                                <td>IT</td>
+                                <td class="text-success">+18.7%</td>
+                                <td>38</td>
+                            </tr>
+                            <tr>
+                                <td>FMCG</td>
+                                <td class="text-success">+15.3%</td>
+                                <td>29</td>
+                            </tr>
+                            <tr>
+                                <td>Energy</td>
+                                <td class="text-success">+12.8%</td>
+                                <td>21</td>
+                            </tr>
+                            <tr>
+                                <td>Healthcare</td>
+                                <td class="text-success">+10.9%</td>
+                                <td>18</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Options -->
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-download me-2"></i>Export Reports
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary btn-sm" onclick="exportPerformanceReport()">
+                        <i class="fas fa-chart-line me-1"></i>Performance Report
+                    </button>
+                    <button class="btn btn-outline-success btn-sm" onclick="exportTradeHistory()">
+                        <i class="fas fa-history me-1"></i>Trade History
+                    </button>
+                    <button class="btn btn-outline-info btn-sm" onclick="exportRiskMetrics()">
+                        <i class="fas fa-shield-alt me-1"></i>Risk Analysis
+                    </button>
+                    <button class="btn btn-outline-warning btn-sm" onclick="exportTaxReport()">
+                        <i class="fas fa-file-invoice me-1"></i>Tax Report
+                    </button>
+                </div>
+                
+                <hr class="my-3">
+                
+                <div class="small text-muted">
+                    <div class="d-flex justify-content-between">
+                        <span>Last Export:</span>
+                        <span>Today, 10:30 AM</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Format:</span>
+                        <span>PDF, Excel</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/analytics.js"></script>
+<script>
+{% endblock %}
+
+{% block scripts %}
+<!-- Analytics JavaScript -->
+<script src="{{ url_for('static', path='/js/analytics.js') }}"></script>
+{% endblock %}

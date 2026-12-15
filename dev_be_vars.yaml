@@ -1,0 +1,11 @@
+variables:
+  - name: azureServiceConnection
+    value: "AzRajFree"
+  - name: containerRegistry
+    value: "dealhunter.azurecr.io"
+  - name: repository
+    value: "dealhuntacrbackend"
+  - name: acrLoginServer
+    value: "dealhunter.azurecr.io"
+  - name: ACRName
+    value: "dealhunter"

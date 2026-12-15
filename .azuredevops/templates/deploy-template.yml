@@ -1,0 +1,195 @@
+# Deployment Template for RSI Trading System
+# Reusable template for deploying to different environments
+
+parameters:
+- name: environment
+  type: string
+- name: azureSubscription
+  type: string
+- name: resourceGroupName
+  type: string
+- name: webAppName
+  type: string
+- name: containerRegistry
+  type: string
+- name: dockerImageName
+  type: string
+- name: dockerImageTag
+  type: string
+
+steps:
+
+# Download build artifacts
+- task: DownloadBuildArtifacts@0
+  displayName: 'Download Build Artifacts'
+  inputs:
+    artifactName: 'rsi-trading-system'
+    downloadPath: '$(System.ArtifactsDirectory)'
+
+# Azure CLI setup
+- task: AzureCLI@2
+  displayName: 'Azure Login and Setup'
+  inputs:
+    azureSubscription: '${{ parameters.azureSubscription }}'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo "Logging into Azure..."
+      az account show
+      echo "Current subscription: $(az account show --query name -o tsv)"
+
+# Deploy Azure Infrastructure (if needed)
+- task: AzureCLI@2
+  displayName: 'Deploy/Update Azure Infrastructure'
+  inputs:
+    azureSubscription: '${{ parameters.azureSubscription }}'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    workingDirectory: '$(System.ArtifactsDirectory)/rsi-trading-system'
+    inlineScript: |
+      echo "Deploying RSI Trading System infrastructure..."
+      
+      # Check if resource group exists
+      if ! az group show --name "${{ parameters.resourceGroupName }}" >/dev/null 2>&1; then
+        echo "Creating resource group: ${{ parameters.resourceGroupName }}"
+        az group create \
+          --name "${{ parameters.resourceGroupName }}" \
+          --location "$(location)" \
+          --tags "environment=${{ parameters.environment }}" "project=rsi-trading-system"
+      fi
+      
+      # Deploy/update infrastructure using Bicep
+      echo "Deploying infrastructure with Bicep..."
+      az deployment group create \
+        --resource-group "${{ parameters.resourceGroupName }}" \
+        --template-file "infra/main.bicep" \
+        --parameters "infra/main.parameters.json" \
+        --parameters environmentName="$(environmentName)" \
+        --parameters location="$(location)" \
+        --parameters postgresqlAdminPassword="$(postgresqlAdminPassword)" \
+        --parameters angelOneApiKey="$(angelOneApiKey)" \
+        --parameters angelOneClientId="$(angelOneClientId)" \
+        --parameters angelOnePin="$(angelOnePin)" \
+        --parameters angelOneTotpSecret="$(angelOneTotpSecret)" \
+        --mode Incremental
+
+# Update Web App with new Docker image
+- task: AzureWebAppContainer@1
+  displayName: 'Deploy to Azure Web App for Containers'
+  inputs:
+    azureSubscription: '${{ parameters.azureSubscription }}'
+    appName: '${{ parameters.webAppName }}'
+    resourceGroupName: '${{ parameters.resourceGroupName }}'
+    imageName: '${{ parameters.containerRegistry }}/${{ parameters.dockerImageName }}:${{ parameters.dockerImageTag }}'
+    containerCommand: 'uvicorn webapp:app --host 0.0.0.0 --port 8000 --workers 1'
+
+# Configure App Settings
+- task: AzureCLI@2
+  displayName: 'Configure Application Settings'
+  inputs:
+    azureSubscription: '${{ parameters.azureSubscription }}'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo "Configuring application settings for ${{ parameters.environment }} environment..."
+      
+      # Get Key Vault and other resource names
+      keyVaultName=$(az keyvault list --resource-group "${{ parameters.resourceGroupName }}" --query "[0].name" -o tsv)
+      managedIdentityClientId=$(az identity list --resource-group "${{ parameters.resourceGroupName }}" --query "[0].clientId" -o tsv)
+      
+      echo "Key Vault: $keyVaultName"
+      echo "Managed Identity Client ID: $managedIdentityClientId"
+      
+      # Update app settings
+      az webapp config appsettings set \
+        --name "${{ parameters.webAppName }}" \
+        --resource-group "${{ parameters.resourceGroupName }}" \
+        --settings \
+          "ENVIRONMENT=${{ parameters.environment }}" \
+          "LOG_LEVEL=INFO" \
+          "KEY_VAULT_URL=https://$keyVaultName.vault.azure.net/" \
+          "AZURE_CLIENT_ID=$managedIdentityClientId" \
+          "WEBSITES_ENABLE_APP_SERVICE_STORAGE=false" \
+          "DOCKER_REGISTRY_SERVER_URL=https://${{ parameters.containerRegistry }}" \
+          "PORT=8000"
+
+# Restart Web App to apply changes
+- task: AzureCLI@2
+  displayName: 'Restart Web App'
+  inputs:
+    azureSubscription: '${{ parameters.azureSubscription }}'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo "Restarting Web App to apply new configuration..."
+      az webapp restart \
+        --name "${{ parameters.webAppName }}" \
+        --resource-group "${{ parameters.resourceGroupName }}"
+      
+      echo "Waiting for application to start..."
+      sleep 30
+
+# Validate deployment
+- task: AzureCLI@2
+  displayName: 'Validate Deployment'
+  inputs:
+    azureSubscription: '${{ parameters.azureSubscription }}'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo "Validating deployment for ${{ parameters.environment }} environment..."
+      
+      # Get Web App URL
+      webAppUrl="https://${{ parameters.webAppName }}.azurewebsites.net"
+      echo "Testing application at: $webAppUrl"
+      
+      # Wait for app to be ready and test health endpoint
+      max_attempts=10
+      attempt=1
+      
+      while [ $attempt -le $max_attempts ]; do
+        echo "Health check attempt $attempt/$max_attempts..."
+        
+        if curl -f "$webAppUrl/health" >/dev/null 2>&1; then
+          echo "✅ Health check passed!"
+          break
+        fi
+        
+        if [ $attempt -eq $max_attempts ]; then
+          echo "❌ Health check failed after $max_attempts attempts"
+          exit 1
+        fi
+        
+        echo "Waiting 30 seconds before next attempt..."
+        sleep 30
+        ((attempt++))
+      done
+      
+      # Test additional endpoints
+      echo "Testing /status endpoint..."
+      curl -f "$webAppUrl/status" || echo "Status endpoint test failed"
+      
+      echo "✅ Deployment validation completed successfully!"
+
+# Update deployment status in Key Vault
+- task: AzureCLI@2
+  displayName: 'Update Deployment Metadata'
+  inputs:
+    azureSubscription: '${{ parameters.azureSubscription }}'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo "Updating deployment metadata..."
+      
+      keyVaultName=$(az keyvault list --resource-group "${{ parameters.resourceGroupName }}" --query "[0].name" -o tsv)
+      
+      # Store deployment information
+      deploymentInfo="{\"buildId\":\"$(Build.BuildId)\",\"buildNumber\":\"$(Build.BuildNumber)\",\"environment\":\"${{ parameters.environment }}\",\"imageTag\":\"${{ parameters.dockerImageTag }}\",\"deploymentDate\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+      
+      az keyvault secret set \
+        --vault-name "$keyVaultName" \
+        --name "deployment-info-${{ parameters.environment }}" \
+        --value "$deploymentInfo" \
+        --description "Latest deployment information for ${{ parameters.environment }} environment"
+      
+      echo "Deployment metadata updated in Key Vault"

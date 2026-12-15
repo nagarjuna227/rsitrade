@@ -1,0 +1,61 @@
+# RSI Trading System Dependencies
+# Core libraries for data analysis and visualization
+pandas>=1.5.0
+numpy>=1.24.0
+matplotlib>=3.6.0
+seaborn>=0.12.0
+
+# Technical analysis and financial data
+ta-lib>=0.4.25
+yfinance>=0.2.0
+
+# Angel One Smart API
+smartapi-python>=1.3.0
+
+# Authentication and security
+pyotp>=2.8.0
+cryptography>=40.0.0
+
+# HTTP requests and WebSocket
+requests>=2.31.0
+
+# Database support
+# SQLite for local development
+aiosqlite>=0.21.0
+websocket-client>=1.6.0
+
+# Configuration and environment
+python-dotenv>=1.0.0
+pyyaml>=6.0
+
+# Logging and monitoring
+loguru>=0.7.0
+
+# Web framework for deployment
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+jinja2>=3.1.0
+python-multipart>=0.0.6
+
+# Database drivers
+pymssql>=2.2.8
+sqlalchemy>=2.0.0
+asyncpg>=0.29.0  # Keep for PostgreSQL compatibility
+
+# Cloud deployment (optional)
+boto3>=1.26.0  # For AWS
+azure-storage-blob>=12.17.0  # For Azure
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# Data validation
+cerberus>=1.3.5
+
+# Performance optimization
+numba>=0.57.0
+
+# Jupyter notebooks (for analysis)
+jupyter>=1.0.0
+ipykernel>=6.25.0

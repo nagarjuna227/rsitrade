@@ -1,0 +1,138 @@
+# Angel One Smart API configuration template
+# Copy this file to config.yaml and fill in your credentials
+
+angel_one:
+  # Get these from Angel One developer portal
+  api_key: "your_api_key_here"
+  client_code: "your_client_code_here" 
+  password: "your_password_here"
+  totp_secret: "your_totp_secret_here"  # For 2FA authentication
+  
+  # API endpoints
+  base_url: "https://apiconnect.angelbroking.com"
+  login_url: "/rest/auth/angelbroking/user/v1/loginByPassword"
+  profile_url: "/rest/secure/angelbroking/user/v1/getProfile"
+  
+  # Rate limiting
+  max_requests_per_second: 10
+  max_requests_per_minute: 100
+
+trading:
+  # RSI Strategy Parameters
+  rsi_period: 14
+  oversold_threshold: 30
+  overbought_threshold: 70
+  
+  # Risk Management
+  risk_per_trade: 0.01  # 1% of portfolio per trade
+  max_position_size: 0.1  # 10% of portfolio max per position
+  stop_loss_percentage: 0.02  # 2% stop loss
+  take_profit_percentage: 0.04  # 4% take profit
+  
+  # Trading Parameters
+  min_rsi_confirmation_periods: 2  # RSI signal confirmation
+  max_daily_trades: 10
+  trading_hours:
+    start: "09:15"
+    end: "15:30"
+    timezone: "Asia/Kolkata"
+
+data:
+  # Data sources and intervals
+  default_interval: "5minute"  # 1minute, 5minute, 15minute, 1hour, 1day
+  historical_data_period: "5y"  # Years of historical data
+  
+  # NIFTY 50 symbols for analysis
+  symbols:
+    - "RELIANCE-EQ"
+    - "TCS-EQ" 
+    - "HDFCBANK-EQ"
+    - "HINDUNILVR-EQ"
+    - "INFY-EQ"
+    - "ICICIBANK-EQ"
+    - "HDFC-EQ"
+    - "KOTAKBANK-EQ"
+    - "BHARTIARTL-EQ"
+    - "ITC-EQ"
+  
+backtesting:
+  # Backtesting parameters
+  start_date: "2019-01-01"
+  end_date: "2024-01-01" 
+  initial_capital: 100000
+  commission: 0.001  # 0.1% commission per trade
+  slippage: 0.0005   # 0.05% slippage
+  
+  # Performance metrics to calculate
+  metrics:
+    - "total_return"
+    - "annualized_return" 
+    - "sharpe_ratio"
+    - "sortino_ratio"
+    - "max_drawdown"
+    - "win_rate"
+    - "profit_factor"
+
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  
+  # Log files
+  files:
+    main: "logs/trading_system.log"
+    trades: "logs/trades.log" 
+    errors: "logs/errors.log"
+    performance: "logs/performance.log"
+  
+  # Rotation settings
+  max_file_size: "10MB"
+  backup_count: 5
+
+database:
+  # SQLite for local development
+  type: "sqlite"
+  path: "data/trading_data.db"
+  
+  # Uncomment for PostgreSQL production
+  # type: "postgresql"
+  # host: "localhost"
+  # port: 5432
+  # database: "trading_system"
+  # username: "trader"
+  # password: "secure_password"
+
+notifications:
+  # Enable/disable notifications
+  enabled: true
+  
+  # Email notifications (optional)
+  email:
+    enabled: false
+    smtp_server: "smtp.gmail.com"
+    smtp_port: 587
+    username: "your_email@gmail.com"
+    password: "your_app_password"
+    recipients:
+      - "trader@example.com"
+  
+  # Slack notifications (optional)  
+  slack:
+    enabled: false
+    webhook_url: "https://hooks.slack.com/services/..."
+    channel: "#trading-alerts"
+
+cloud:
+  # Cloud deployment settings
+  provider: "aws"  # aws, azure, gcp
+  
+  # AWS settings
+  aws:
+    region: "us-east-1"
+    instance_type: "t3.micro"
+    key_pair: "trading-system-key"
+  
+  # Azure settings  
+  azure:
+    location: "East US"
+    vm_size: "Standard_B1s"
+    resource_group: "rsi-trading-rg"

@@ -1,0 +1,29 @@
+# Backtesting Configuration
+# Add these parameters to your config.yaml file
+
+backtesting:
+  # Capital settings
+  initial_capital: 100000  # Starting portfolio value in rupees
+  
+  # Transaction costs (based on typical Indian brokerage)
+  commission: 0.001        # 0.1% per trade
+  slippage: 0.0005        # 0.05% slippage
+  
+  # Backtesting period (5 years as per paper)
+  start_date: '2019-01-01'
+  end_date: '2024-01-01'
+  
+  # Risk-free rate for Sharpe ratio calculation
+  risk_free_rate: 0.06    # 6% (typical Indian risk-free rate)
+  
+  # Performance targets from research paper
+  target_annual_return: 0.187  # 18.7%
+  target_sharpe_ratio: 1.42    # Sharpe ratio target
+  target_rmse: 28.17          # Root Mean Square Error
+  target_r_squared: 0.9999    # Coefficient of determination
+  target_execution_speed: 47   # Milliseconds
+  
+  # Reporting settings  
+  generate_plots: true
+  save_detailed_report: true
+  report_path: 'reports/'
